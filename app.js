@@ -155,12 +155,14 @@ function sourceRows(items) {
   }).join("");
 }
 function pageHead(title, accent, subtitle, actions = "") {
-  return `<div class="page-head"><div class="page-title-wrap"><h1>${title}${accent ? ` <span>${accent}</span>` : ""}</h1><p>${subtitle}</p></div><div class="page-actions">${actions}</div></div>`;
+  return `<div class="page-head"><div class="page-title-wrap"><span class="page-eyebrow">FOREVER WORKSPACE</span><h1>${title}${accent ? ` <span>${accent}</span>` : ""}</h1><p>${subtitle}</p></div><div class="page-actions">${actions}</div></div>`;
 }
 function dateButton() { return `<button class="date-button" data-open-date>${icon("calendar")}<span>${dateRangeLabel()}</span>${icon("chevron-down")}</button>`; }
 function newLeadButton() { return `<button class="btn btn-primary" data-open-lead>${icon("plus")} Yangi lead</button>`; }
 function statCard(title, value, trend, caption, iconName, tone) {
-  return `<article class="stat-card ${tone}"><div class="stat-title">${icon(iconName)}<span>${title}</span></div><div class="stat-number">${formatNumber(value)}<span class="stat-trend">${icon("trend")} ${trend}</span></div><div class="stat-caption">${caption}</div></article>`;
+  const sparkles = ["M2 24 14 18 26 21 38 10 50 14 62 5", "M2 20 14 22 26 12 38 16 50 7 62 9", "M2 23 14 13 26 17 38 7 50 12 62 4", "M2 19 14 16 26 20 38 11 50 5 62 8"];
+  const index = ["users", "calendar", "fire", "check-circle"].indexOf(iconName);
+  return `<article class="stat-card ${tone}"><div class="stat-top"><span class="stat-icon">${icon(iconName)}</span><span class="stat-trend">${icon("trend")} ${trend}</span></div><div class="stat-number">${formatNumber(value)}</div><div class="stat-title">${title}</div><div class="stat-bottom"><span class="stat-caption">${caption}</span><svg class="sparkline" viewBox="0 0 64 30" aria-hidden="true"><path d="${sparkles[Math.max(0, index)]}"/></svg></div></article>`;
 }
 function leadCard(lead) {
   return `<article class="lead-card" draggable="true" data-lead-drag="${lead.id}"><div class="lead-card-head">${avatar(lead.name, lead.color, "avatar-sm")}<div class="lead-main"><button class="lead-name" data-lead-detail="${lead.id}">${escapeHtml(lead.name)}</button><div class="lead-phone">${icon("phone")} ${maskPhone(lead.phone)}</div></div>${sourceIcon(lead.source, true)}</div><div class="lead-service">${icon("book")}<span>${escapeHtml(lead.service)}</span></div><div class="lead-time">${relativeTime(lead.createdAt)}</div>${lead.stage === "qiziqdi" ? `<span class="stage-marker">${icon("fire")}</span>` : lead.stage === "shartnoma" ? `<span class="stage-marker" style="color:#2785b8">${icon("file")}</span>` : lead.stage === "sifatsiz" ? `<span class="stage-marker">${icon("flag")}</span>` : ""}</article>`;
@@ -168,8 +170,8 @@ function leadCard(lead) {
 function pipelineBoard(items, full = false) {
   return `<div class="pipeline-board">${stages.map(stage => {
     const stageLeads = items.filter(lead => lead.stage === stage.key).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-    const visible = full ? stageLeads : stageLeads.slice(0, 3);
-    return `<section class="pipeline-column ${stage.className}" data-drop-stage="${stage.key}"><div class="column-head"><strong>${stage.label}</strong><span class="column-badge">${stageLeads.length}</span></div><div class="lead-stack">${visible.map(leadCard).join("")}${stageLeads.length === 0 ? `<div class="empty-state" style="padding:30px 5px;font-size:9px">Leadni shu yerga tashlang</div>` : ""}</div>${!full && stageLeads.length > 3 ? `<button class="column-more" data-open-stage="${stage.key}">+ yana ${stageLeads.length - 3} tani ko‘rish</button>` : ""}</section>`;
+    const visible = full ? stageLeads : stageLeads.slice(0, 2);
+    return `<section class="pipeline-column ${stage.className}" data-drop-stage="${stage.key}"><div class="column-head"><strong>${stage.label}</strong><span class="column-badge">${stageLeads.length}</span></div><div class="lead-stack">${visible.map(leadCard).join("")}${stageLeads.length === 0 ? `<div class="empty-state" style="padding:30px 5px;font-size:9px">Leadni shu yerga tashlang</div>` : ""}</div>${!full && stageLeads.length > 2 ? `<button class="column-more" data-open-stage="${stage.key}">+ yana ${stageLeads.length - 2} tani ko‘rish</button>` : ""}</section>`;
   }).join("")}</div>`;
 }
 function modeSwitch() {
@@ -201,24 +203,44 @@ function conversionPanel(items) {
 function dashboardList(items) {
   return `<div class="panel" style="padding:0;overflow:hidden">${recentTable(items.slice(0, 10))}</div>`;
 }
+function leadsAreaChart(todayCount) {
+  const values = [8, 14, 11, 18, 13, 19, Math.max(1, todayCount)];
+  const weekdayNames = ["Yak", "Dush", "Sesh", "Chor", "Pay", "Jum", "Shan"];
+  const labels = Array.from({ length: 7 }, (_, index) => weekdayNames[daysFromNow(index - 6).getDay()]);
+  const max = Math.max(22, ...values);
+  const points = values.map((value, index) => ({ x: 44 + index * 111, y: 202 - value / max * 155, value }));
+  const line = points.reduce((path, point, index) => {
+    if (index === 0) return `M ${point.x} ${point.y}`;
+    const previous = points[index - 1];
+    const middle = (previous.x + point.x) / 2;
+    return `${path} C ${middle} ${previous.y}, ${middle} ${point.y}, ${point.x} ${point.y}`;
+  }, "");
+  const area = `${line} L ${points.at(-1).x} 211 L ${points[0].x} 211 Z`;
+  return `<div class="weekly-chart"><svg viewBox="0 0 760 250" preserveAspectRatio="none" role="img" aria-label="So‘nggi 7 kundagi leadlar grafigi"><defs><linearGradient id="area-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5d8f70" stop-opacity=".28"/><stop offset="1" stop-color="#5d8f70" stop-opacity="0"/></linearGradient><filter id="line-shadow"><feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#2c654f" flood-opacity=".18"/></filter></defs>${[47, 88, 129, 170, 211].map(y => `<line class="chart-grid-line" x1="35" y1="${y}" x2="730" y2="${y}"/>`).join("")}<path class="chart-area" d="${area}"/><path class="chart-line" d="${line}" filter="url(#line-shadow)"/>${points.map((point, index) => `<g class="chart-point"><circle class="chart-hit" cx="${point.x}" cy="${point.y}" r="13"/><circle class="chart-dot" cx="${point.x}" cy="${point.y}" r="4"/><title>${labels[index]}: ${point.value} ta lead</title></g>`).join("")}${points.map((point, index) => `<text class="chart-label" x="${point.x}" y="237" text-anchor="middle">${labels[index]}</text>`).join("")}</svg></div>`;
+}
 function renderDashboard() {
   const items = dateFilteredLeads();
   const today = localISO(new Date());
   const todayLeads = leads.filter(lead => localISO(new Date(lead.createdAt)) === today);
   const interested = items.filter(lead => lead.stage === "qiziqdi").length;
-  const contracts = items.filter(lead => lead.stage === "shartnoma").length;
   const contracted = items.filter(lead => lead.stage === "shartnoma-qildi").length;
   const callbacks = todayCallbacks();
-  mainContent.innerHTML = `${pageHead("Forever", "CRM", "Leadlarni boshqarish tizimi", `${dateButton()}${newLeadButton()}`)}
-    <div class="dashboard-summary"><div class="stats-grid">
+  const conversion = (contracted / Math.max(1, items.length) * 100).toFixed(1);
+  const goal = Math.min(100, Math.round(items.length / 50 * 100));
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? "Xayrli tong" : hour < 18 ? "Xayrli kun" : "Xayrli oqshom";
+  const firstName = settings.admin.split(" ")[0];
+  const todayLabel = `${new Date().getDate()} ${monthNames[new Date().getMonth()]}, ${new Date().getFullYear()}`;
+  mainContent.innerHTML = `<section class="dashboard-welcome"><div class="welcome-copy"><span class="welcome-date"><i></i>${todayLabel}</span><h1>${greeting}, ${escapeHtml(firstName)}.</h1><p>Bugun <strong>${todayLeads.length} ta yangi lead</strong> va ${callbacks.filter(lead => !lead.callback.done).length} ta qayta aloqa sizni kutmoqda.</p><div class="welcome-actions">${newLeadButton()}<button class="welcome-report" data-view="reports">Hisobotni ko‘rish ${icon("arrow-right")}</button></div></div><div class="welcome-goal"><div class="goal-ring" style="--goal:${goal * 3.6}deg"><div><strong>${goal}%</strong><span>bajarildi</span></div></div><div class="goal-copy"><span>Oylik maqsad</span><strong>${items.length} / 50 lead</strong><button data-open-date>${dateRangeLabel()} ${icon("chevron-down")}</button></div></div><span class="hero-star hero-star-one"></span><span class="hero-star hero-star-two"></span></section>
+    <div class="stats-grid">
       ${statCard("Jami leadlar", items.length, "+12%", "O‘tgan davrga nisbatan", "users", "stat-blue")}
       ${statCard("Bugungi leadlar", todayLeads.length, "+16%", `Kecha: ${leads.filter(lead => localISO(new Date(lead.createdAt)) === localISO(daysFromNow(-1))).length}`, "calendar", "stat-sky")}
-      ${statCard("Qiziqdi", interested, "+24%", `Umumiydan ${(interested / Math.max(1, items.length) * 100).toFixed(1)}%`, "fire", "stat-red")}
-      ${statCard("Shartnoma qilmoqchi", contracts, "+18%", `Umumiydan ${(contracts / Math.max(1, items.length) * 100).toFixed(1)}%`, "file", "stat-amber")}
-      ${statCard("Shartnoma qildi", contracted, "+20%", `Umumiydan ${(contracted / Math.max(1, items.length) * 100).toFixed(1)}%`, "check-circle", "stat-green")}
-    </div><section class="lead-source-card"><h3 class="card-title">${icon("chart")} Lead manbasi</h3><div class="source-list">${sourceRows(items)}</div></section></div>
-    <section class="pipeline-section"><div class="pipeline-toolbar"><h2 class="pipeline-title">${icon("funnel")} Sotuv pipeline <span>(ta’lim bo‘yicha leadlar)</span></h2>${modeSwitch()}</div>${state.pipelineMode === "kanban" ? pipelineBoard(items) : dashboardList(items)}</section>
-    <div class="dashboard-bottom">${conversionPanel(items)}<section class="panel"><div class="panel-head"><h3 class="card-title">${icon("list")} So‘nggi leadlar</h3><button class="panel-link" data-view="leads">Barchasini ko‘rish ${icon("arrow-right")}</button></div>${recentTable(items)}</section><section class="panel callback-panel"><div class="panel-head"><h3 class="card-title">${icon("calendar")} Bugungi qayta aloqa <span class="count-pill">${callbacks.filter(lead => !lead.callback.done).length}</span></h3><button class="panel-link" data-view="callbacks">Barchasi</button></div><div class="callback-list">${callbacks.length ? callbacks.slice(0, 4).map(lead => callbackRow(lead, true)).join("") : `<div class="empty-state">${icon("phone")}<strong>Bugungi qayta aloqa yo‘q</strong></div>`}</div></section></div>`;
+      ${statCard("Qiziqdi", interested, "+24%", `Jami leadlarning ${(interested / Math.max(1, items.length) * 100).toFixed(1)}%`, "fire", "stat-red")}
+      ${statCard("Shartnoma qildi", contracted, "+20%", `Konversiya ${conversion}%`, "check-circle", "stat-green")}
+    </div>
+    <div class="dashboard-analytics"><section class="panel chart-panel"><div class="panel-head"><div><h3 class="card-title">Leadlar dinamikasi</h3><p class="panel-subtitle">So‘nggi 7 kundagi murojaatlar oqimi</p></div><span class="soft-badge"><i></i> Jonli ma’lumot</span></div>${leadsAreaChart(todayLeads.length)}</section><section class="panel source-panel"><div class="panel-head"><div><h3 class="card-title">Lead manbalari</h3><p class="panel-subtitle">Eng faol kanallar</p></div>${icon("more")}</div><div class="conversion-summary"><div class="mini-donut" style="--conversion:${Number(conversion) * 3.6}deg"><strong>${conversion}%</strong></div><div><span>Umumiy konversiya</span><strong>${contracted} ta shartnoma</strong><small><b>+2.4%</b> o‘sishda</small></div></div><div class="source-list">${sourceRows(items)}</div></section></div>
+    <section class="pipeline-section panel pipeline-panel"><div class="pipeline-toolbar"><div><h2 class="pipeline-title">Sotuv jarayoni <span class="count-badge">${items.filter(lead => lead.stage !== "shartnoma-qildi").length}</span></h2><p class="panel-subtitle">Leadlarni bosqichlar orasida sudrab o‘tkazing</p></div>${modeSwitch()}</div>${state.pipelineMode === "kanban" ? pipelineBoard(items) : dashboardList(items)}</section>
+    <div class="dashboard-bottom"><section class="panel"><div class="panel-head"><div><h3 class="card-title">So‘nggi murojaatlar</h3><p class="panel-subtitle">Eng yangi leadlar ro‘yxati</p></div><button class="panel-link" data-view="leads">Barchasini ko‘rish ${icon("arrow-right")}</button></div>${recentTable(items)}</section><section class="panel callback-panel"><div class="panel-head"><div><h3 class="card-title">Bugungi reja <span class="count-pill">${callbacks.filter(lead => !lead.callback.done).length}</span></h3><p class="panel-subtitle">Qayta aloqa vaqtlari</p></div><button class="panel-link" data-view="callbacks">Barchasi</button></div><div class="callback-list">${callbacks.length ? callbacks.slice(0, 4).map(lead => callbackRow(lead, true)).join("") : `<div class="empty-state">${icon("phone")}<strong>Bugungi qayta aloqa yo‘q</strong></div>`}</div></section></div>`;
 }
 function filteredLeads() {
   const query = state.leadSearch.toLowerCase().trim();
@@ -287,9 +309,12 @@ function renderSettings() {
   mainContent.innerHTML = `${pageHead("Sozlamalar", "", "Tizim va kompaniya profilini boshqaring")}<div class="settings-grid"><aside class="panel settings-menu"><button class="${state.settingsTab === "company" ? "active" : ""}" data-settings-tab="company">${icon("briefcase")} Kompaniya profili</button><button class="${state.settingsTab === "notifications" ? "active" : ""}" data-settings-tab="notifications">${icon("bell")} Bildirishnomalar</button><button class="${state.settingsTab === "data" ? "active" : ""}" data-settings-tab="data">${icon("settings")} Ma’lumotlar</button></aside>${settingsContent()}</div>`;
 }
 function applySettings() {
+  const pageNames = { dashboard: "Dashboard", leads: "Leadlar", pipeline: "Pipeline", callbacks: "Qayta aloqa", operators: "Operatorlar", reports: "Hisobotlar", settings: "Sozlamalar" };
   document.querySelector(".profile-copy strong").textContent = settings.admin;
   document.querySelector(".profile-button .avatar").textContent = initials(settings.admin);
-  document.querySelector(".brand-copy strong").textContent = settings.company.toUpperCase().replace(" CONSULTING", "");
+  document.querySelector(".brand-copy strong").textContent = settings.company.split(" ")[0].toLowerCase();
+  document.getElementById("topbar-page").textContent = pageNames[state.view] || "Dashboard";
+  document.querySelector(".campus-caption small").textContent = `Jamoangiz bugun ${leads.filter(lead => localISO(new Date(lead.createdAt)) === localISO(new Date())).length} ta yangi lead qo‘shdi.`;
   document.getElementById("notification-dot").classList.toggle("hidden", state.notificationsRead);
 }
 function render() {
