@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#173f35">
+  <meta name="theme-color" content="#0b2948">
   <meta name="description" content="Forever Study Consulting — leadlar, sotuv pipeline'i va qayta aloqalarni boshqarish tizimi.">
   <title>Forever CRM — Leadlarni boshqarish tizimi</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css?v=3">
 </head>
 <body>
   <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg">
@@ -57,29 +57,27 @@
     <aside class="sidebar" id="sidebar">
       <button class="brand" data-view="dashboard" aria-label="Bosh sahifa">
         <span class="brand-mark">
-          <svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="15" fill="#173f35"/><path d="M24 10c1.8 8.2 5.8 12.2 14 14-8.2 1.8-12.2 5.8-14 14-1.8-8.2-5.8-12.2-14-14 8.2-1.8 12.2-5.8 14-14Z" fill="#c8f57f"/><circle cx="34.5" cy="12.5" r="3.5" fill="#f3f6ec"/></svg>
+          <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M9 23 32 11l23 12-23 12Z" fill="none" stroke="currentColor" stroke-width="3"/><path d="M17 29v15c9 7 21 7 30 0V29M55 24v17" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="32" cy="38" r="12" fill="#123a5c" stroke="currentColor" stroke-width="2"/><path d="M20 38h24M32 26c4 4 4 20 0 24M32 26c-4 4-4 20 0 24" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="m8 18 24-12 24 12" fill="none" stroke="#ef444b" stroke-width="3"/></svg>
         </span>
-        <span class="brand-copy"><strong>forever</strong><span>STUDY CONSULTING</span></span>
+        <span class="brand-copy"><strong>FOREVER STUDY</strong><span>CONSULTING</span></span>
       </button>
-      <div class="nav-label">WORKSPACE</div>
       <nav class="side-nav" aria-label="Asosiy menyu">
         <button class="nav-item active" data-view="dashboard"><svg class="icon"><use href="#i-home"/></svg><span>Dashboard</span></button>
         <button class="nav-item" data-view="leads"><svg class="icon"><use href="#i-users"/></svg><span>Leadlar</span><span class="nav-count" id="sidebar-lead-count">0</span></button>
         <button class="nav-item" data-view="pipeline"><svg class="icon"><use href="#i-funnel"/></svg><span>Pipeline</span></button>
         <button class="nav-item" data-view="callbacks"><svg class="icon"><use href="#i-phone"/></svg><span>Qayta aloqa</span><span class="nav-dot"></span></button>
-        <button class="nav-item" data-view="operators"><svg class="icon"><use href="#i-headset"/></svg><span>Operatorlar</span></button>
+        <button class="nav-item" data-view="operators" data-admin-only><svg class="icon"><use href="#i-headset"/></svg><span>Operatorlar</span></button>
         <button class="nav-item" data-view="reports"><svg class="icon"><use href="#i-chart"/></svg><span>Hisobotlar</span></button>
-        <button class="nav-item" data-view="settings"><svg class="icon"><use href="#i-settings"/></svg><span>Sozlamalar</span></button>
+        <button class="nav-item" data-view="settings" data-admin-only><svg class="icon"><use href="#i-settings"/></svg><span>Sozlamalar</span></button>
       </nav>
-      <div class="sidebar-campus"><div class="goal-icon"><svg class="icon"><use href="#i-trend"/></svg></div><div class="campus-caption"><span>HAFTALIK MAQSAD</span><strong>Har bir suhbat — yangi imkoniyat.</strong><small>Jamoangiz bugun 12 ta yangi lead qo‘shdi.</small></div><div class="goal-line"><span></span></div></div>
-      <div class="sidebar-version"><span class="status-online"></span> Tizim faol <span>v2.0</span></div>
+      <div class="sidebar-campus"><div class="campus-caption"><span>FOREVER STUDY</span><strong>Kelajak sari birgalikda</strong></div></div>
+      <div class="sidebar-version">FOREVER CRM <span>v1.0</span></div>
     </aside>
     <button class="sidebar-overlay" id="sidebar-overlay" aria-label="Menyuni yopish"></button>
 
     <div class="workspace">
       <header class="topbar">
         <button class="icon-button mobile-menu" id="mobile-menu" aria-label="Menyuni ochish"><svg class="icon"><use href="#i-menu"/></svg></button>
-        <div class="topbar-context"><span>Forever Study</span><svg class="icon"><use href="#i-chevron-right"/></svg><strong id="topbar-page">Dashboard</strong></div>
         <div class="global-search">
           <svg class="icon"><use href="#i-search"/></svg>
           <input id="global-search" type="search" autocomplete="off" placeholder="Lead, telefon yoki ism bo‘yicha qidirish..." aria-label="Global qidiruv">
@@ -98,15 +96,17 @@
           </div>
           <button class="icon-button" id="help-button" aria-label="Yordam"><svg class="icon"><use href="#i-help"/></svg></button>
           <span class="topbar-divider"></span>
-          <button class="profile-button" data-view="settings"><span class="avatar avatar-navy">AA</span><span class="profile-copy"><strong>Azizbek Aliyev</strong><small>Administrator</small></span><svg class="icon"><use href="#i-chevron-down"/></svg></button>
+          <button class="profile-button" id="profile-button" aria-label="Foydalanuvchini almashtirish"><span class="avatar avatar-navy">AA</span><span class="profile-copy"><strong>Azizbek Aliyev</strong><small>Administrator</small></span><svg class="icon"><use href="#i-chevron-down"/></svg></button>
         </div>
       </header>
       <main class="main-content" id="main-content"></main>
     </div>
   </div>
 
+  <div id="auth-root"></div>
   <div id="modal-root"></div>
   <div class="toast-container" id="toast-container" aria-live="polite"></div>
-  <script src="app.js"></script>
+  <script src="auth.js?v=1"></script>
+  <script src="app.js?v=3"></script>
 </body>
 </html>
