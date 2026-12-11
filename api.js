@@ -1,0 +1,69 @@
+(() => {
+  class APIError extends Error {
+    constructor(status, message) { super(message); this.status = status; }
+  }
+  let csrfToken = null;
+  let user = null;
+  let demoMode = false;
+  let demoAccounts = [];
+
+  async function request(path, options = {}) {
+    const config = { credentials: "same-origin", ...options };
+    config.headers = { ...(options.headers || {}) };
+    if (config.body && typeof config.body !== "string" && !(config.body instanceof FormData)) {
+      config.headers["Content-Type"] = "application/json";
+      config.body = JSON.stringify(config.body);
+    }
+    if (options.method && options.method !== "GET" && csrfToken) config.headers["X-CSRF-Token"] = csrfToken;
+    const response = await fetch(path, config);
+    const contentType = response.headers.get("Content-Type") || "";
+    const data = contentType.includes("application/json") ? await response.json() : await response.text();
+    if (!response.ok) throw new APIError(response.status, data?.error || "Server bilan aloqa xatosi");
+    return data;
+  }
+  function setSession(data) {
+    if (data.user !== undefined) user = data.user;
+    if ("csrfToken" in data) csrfToken = data.csrfToken;
+    if (data.demoMode !== undefined) demoMode = data.demoMode;
+  }
+  async function loadConfig() {
+    const data = await request("/api/config");
+    demoMode = data.demoMode;
+    demoAccounts = data.demoAccounts || [];
+    return data;
+  }
+  async function login(email, password) {
+    const data = await request("/api/auth/login", { method: "POST", body: { email, password } });
+    setSession(data);
+    return data;
+  }
+  async function me() { const data = await request("/api/auth/me"); setSession(data); return data; }
+  async function logout() {
+    try { await request("/api/auth/logout", { method: "POST", body: {} }); }
+    finally { user = null; csrfToken = null; }
+  }
+  async function bootstrap() { const data = await request("/api/bootstrap"); setSession(data); return data; }
+  async function exportCSV(query = "") {
+    const response = await fetch(`/api/export.csv${query}`, { credentials: "same-origin" });
+    if (!response.ok) {
+      const data = await response.json();
+      throw new APIError(response.status, data.error || "CSV eksport xatosi");
+    }
+    return response.blob();
+  }
+
+  window.ForeverAPI = {
+    request, setSession, loadConfig, login, me, logout, bootstrap, exportCSV,
+    get user() { return user; }, get demoMode() { return demoMode; }, get demoAccounts() { return demoAccounts; },
+    get leads() { return request("/api/leads"); },
+    createLead: data => request("/api/leads", { method: "POST", body: data }),
+    updateLead: (id, data) => request(`/api/leads/${id}`, { method: "PUT", body: data }),
+    deleteLead: id => request(`/api/leads/${id}`, { method: "DELETE" }),
+    createOperator: data => request("/api/operators", { method: "POST", body: data }),
+    updateSettings: data => request("/api/settings", { method: "PUT", body: data }),
+    resetDemo: () => request("/api/demo/reset", { method: "POST", body: {} }),
+    changePassword: data => request("/api/auth/change-password", { method: "POST", body: data }),
+    reminders: () => request("/api/reminders"),
+    acknowledgeReminder: id => request(`/api/reminders/${id}/ack`, { method: "POST", body: {} })
+  };
+})();

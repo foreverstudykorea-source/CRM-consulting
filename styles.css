@@ -708,3 +708,56 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   .account-role { padding: 3px 5px; font-size: 7px; }
   .scope-banner { padding: 10px; }
 }
+
+.pipeline-board { grid-template-columns: repeat(var(--stage-count, 7), minmax(172px, 1fr)); }
+.lead-card-footer { margin-top: 10px; }
+.lead-status { width: 100%; height: 28px; padding: 0 6px; border: 1px solid transparent; border-radius: 6px; outline: none; font-size: 8px; font-weight: 600; cursor: pointer; }
+.lead-status:focus { border-color: #7da5c7; box-shadow: 0 0 0 2px rgba(54,120,170,.09); }
+.lead-card-footer .lead-time { margin-top: 6px; }
+.stage-oylab-koradi { background: #f3f5fb; border-color: #e1e6f3; }
+.stage-meeting { background: #f5f1fb; border-color: #e7ddf4; }
+.stage-qayta-aloqa { background: #fff8e8; border-color: #f2e4bf; }
+.stage-shartnoma-qildi { background: #eef9f1; border-color: #d9efdf; }
+.stage-kuzga { background: #f8f3ed; border-color: #ede1d2; }
+.stage-oylab-koradi .column-badge { color: #657cac; background: #e2e8f6; }
+.stage-meeting .column-badge { color: #8061ac; background: #eae0f6; }
+.stage-qayta-aloqa .column-badge { color: #ad7e20; background: #f9ebc7; }
+.stage-shartnoma-qildi .column-badge { color: #288652; background: #d9efdf; }
+.stage-kuzga .column-badge { color: #916c3c; background: #eee1cf; }
+.status-oylab-koradi { color: #657cac; background: #e9eef8; }
+.status-meeting { color: #8061ac; background: #eee7f7; }
+.status-qayta-aloqa { color: #a8791e; background: #fff0d2; }
+.status-kuzga { color: #916c3c; background: #f3e9dc; }
+.followup-person { margin-bottom: 18px; padding: 12px; display: flex; align-items: center; gap: 10px; border-radius: 9px; background: #f2f7fb; }
+.followup-person strong, .followup-person small { display: block; }
+.followup-person strong { font-size: 11px; }
+.followup-person small { margin-top: 4px; color: #7c8d9e; font-size: 9px; }
+.reminder-hero { margin: -4px -4px 16px; padding: 20px; display: flex; align-items: center; gap: 15px; border-radius: 12px; color: white; background: linear-gradient(135deg,#123453,#0b2948); }
+.reminder-bell { width: 48px; height: 48px; display: grid; place-items: center; flex: 0 0 auto; border-radius: 14px; color: white; background: var(--red); box-shadow: 0 6px 15px rgba(239,65,72,.25); }
+.reminder-bell .icon { width: 23px; height: 23px; }
+.reminder-hero small { color: #a9c2d9; font-size: 9px; }
+.reminder-hero h3 { margin: 5px 0 4px; font-size: 19px; }
+.reminder-hero p { margin: 0; color: #c2d4e4; font-size: 10px; }
+.reminder-contact { padding: 0 4px 15px; display: flex; flex-wrap: wrap; gap: 15px; border-bottom: 1px solid var(--line); }
+.reminder-contact span { display: inline-flex; align-items: center; gap: 6px; color: #5f7186; font-size: 10px; }
+.reminder-contact .icon { width: 14px; color: #3f7ca7; }
+.reminder-note { margin-top: 15px; padding: 13px; border-radius: 8px; background: #f6f8fa; }
+.reminder-note strong { font-size: 10px; }
+.reminder-note p { margin: 6px 0 0; color: #67798d; font-size: 10px; line-height: 1.6; }
+@media (max-width: 700px) {
+  .pipeline-board { grid-template-columns: repeat(var(--stage-count, 7), 190px); }
+  .lead-status { height: 30px; font-size: 9px; }
+  .reminder-hero { padding: 16px; }
+  .modal-footer { flex-wrap: wrap; }
+}
+
+.callback-time small { display: block; margin-bottom: 3px; font-size: 7px; font-weight: 500; white-space: nowrap; }
+
+.login-form { margin: 22px 0 18px; display: grid; grid-template-columns: 1fr; gap: 12px; }
+.login-submit { width: 100%; margin-top: 4px; }
+
+.login-form { margin: 22px 0; display: grid; grid-template-columns: 1fr; gap: 12px; }
+.login-submit { width: 100%; margin-top: 4px; }
+.login-panel .account-list { margin-top: 18px; }
+
+.password-title { margin: 0 0 14px; font-size: 13px; }
