@@ -1,8 +1,38 @@
 const FOREVER_HEADERS = {
   external_id: "external_id", row_id: "external_id", name: "name", ism: "name", ism_sharif: "name",
   phone: "phone", telefon: "phone", source: "source", manba: "source", service: "service", xizmat: "service",
-  note: "note", izoh: "note", owner_email: "owner_email", operator_email: "owner_email"
+  note: "note", izoh: "note", owner_email: "owner_email", operator_email: "owner_email",
+  lead_kelgan_sana: "created_time", sana: "created_time", created_time: "created_time",
+  yosh: "age", degree: "degree", "ielts_/_topik_/_ska": "certificate",
+  qiziqish_darajasi: "interest", status: "stage", keyingi_aloqa_sanasi_va_vaqti: "callback_text"
 };
+
+
+function foreverCrmStage(value) {
+  const stage = String(value || "").trim().toLowerCase();
+  if (stage === "shartnoma qildi") return "shartnoma-qildi";
+  if (["meeting bo'ldi", "meeting belgilandi", "ofisga kelmoqchi"].includes(stage)) return "meeting";
+  if (stage === "qilmaydigan bo'ldi") return "kerak-emas";
+  return "yangi";
+}
+
+function foreverCrmDate(value) {
+  if (value instanceof Date && !isNaN(value.getTime())) return value.toISOString();
+  const match = String(value || "").trim().match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
+  if (!match) return "";
+  return new Date(Date.UTC(Number(match[3]), Number(match[2]) - 1, Number(match[1]), 7)).toISOString();
+}
+
+function foreverCrmNote(raw) {
+  return [
+    ["Yosh", raw.age],
+    ["IELTS / TOPIK / SKA", raw.certificate],
+    ["Degree", raw.degree],
+    ["Qiziqish darajasi", raw.interest],
+    ["Keyingi aloqa", raw.callback_text],
+    ["Izoh", raw.note]
+  ].filter(([label, value]) => String(value || "").trim()).map(([label, value]) => `${label}: ${String(value).trim()}`).join("\n");
+}
 
 function setupForeverCrmSync() {
   const properties = PropertiesService.getScriptProperties();
@@ -39,9 +69,11 @@ function syncForeverCrmLeads() {
         name: String(raw.name || "Noma’lum lead"),
         phone: String(raw.phone || ""),
         source: String(raw.source || "Sayt"),
-        service: String(raw.service || "Konsultatsiya"),
-        note: String(raw.note || ""),
-        owner_email: String(raw.owner_email || "")
+        service: String(raw.service || raw.degree || "Konsultatsiya"),
+        stage: foreverCrmStage(raw.stage),
+        note: foreverCrmNote(raw),
+        owner_email: String(raw.owner_email || properties.getProperty("OWNER_EMAIL") || ""),
+        created_time: foreverCrmDate(raw.created_time)
       });
       lastRow = index + 1;
     }
