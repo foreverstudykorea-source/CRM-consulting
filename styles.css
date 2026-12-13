@@ -761,3 +761,58 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .login-panel .account-list { margin-top: 18px; }
 
 .password-title { margin: 0 0 14px; font-size: 13px; }
+
+.report-controls { margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.report-nav { display: flex; align-items: center; gap: 9px; }
+.report-nav strong { min-width: 150px; color: #55687e; font-size: 10px; text-align: center; }
+.stage-summary { margin: -3px 0 16px; display: flex; flex-wrap: wrap; gap: 18px; color: #77879a; font-size: 10px; }
+.stage-summary span { display: inline-flex; align-items: center; gap: 5px; }
+.stage-summary strong { color: #35495f; }
+.dot { width: 7px; height: 7px; border-radius: 50%; }
+.dot-blue { background: #5a9bd4; }
+.dot-green { background: #4bab72; }
+.dot-red { background: #e16d74; }
+.metric-good { color: #258c56; font-weight: 700; }
+.metric-bad { color: #d04c56; font-weight: 700; }
+.report-table { min-width: 850px; }
+.report-total td { background: #f4f7fa; color: #263c53; font-weight: 700; }
+@media (max-width: 700px) {
+  .report-controls { align-items: flex-start; flex-direction: column; }
+  .report-nav { width: 100%; justify-content: space-between; }
+  .report-nav strong { flex: 1; }
+}
+
+.source-facebook { color: #3574b8; background: #e7effa; }
+.source-row:nth-child(4) .source-progress span { background: #4a83c5; }
+
+.intent-tabs { margin: 18px 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.intent-tab { min-width: 0; padding: 14px 15px; display: flex; align-items: center; gap: 12px; border: 1px solid #e0e7ef; border-radius: 12px; color: #2c4056; background: white; text-align: left; box-shadow: 0 3px 10px rgba(24,45,70,.035); transition: border .18s, transform .18s, box-shadow .18s; }
+.intent-tab:hover { transform: translateY(-2px); box-shadow: 0 8px 18px rgba(24,45,70,.07); }
+.intent-tab.active { border-color: #7397b7; box-shadow: 0 0 0 2px rgba(75,126,168,.08); }
+.intent-tab-visual { width: 40px; height: 40px; display: grid; place-items: center; flex: 0 0 auto; border-radius: 10px; background: #f1f5f8; font-size: 25px; line-height: 1; }
+.intent-tab-visual .icon { width: 22px; height: 22px; color: #48708e; }
+.intent-tab strong, .intent-tab small { display: block; }
+.intent-tab strong { font-size: 12px; }
+.intent-tab small { max-width: 190px; margin-top: 4px; overflow: hidden; color: #8795a6; font-size: 8px; text-overflow: ellipsis; white-space: nowrap; }
+.intent-tab b { min-width: 25px; margin-left: auto; padding: 4px 7px; border-radius: 7px; color: #3b607e; background: #edf3f8; font-size: 10px; text-align: center; }
+.intent-work.active { border-color: #d1a54d; }
+.intent-language.active { border-color: #69a179; }
+.intent-badge { max-width: 100%; padding: 3px 6px; display: inline-flex; align-items: center; gap: 4px; overflow: hidden; border-radius: 5px; font-size: 7px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.intent-badge .icon { width: 10px; height: 10px; }
+.intent-korea { color: #396c99; background: #e8f0f8; }
+.intent-work { color: #9a7228; background: #fbf0d9; }
+.intent-language { color: #3c8055; background: #e7f3e9; }
+.lead-intent-row { margin-top: 8px; }
+.lead-ad { margin-top: 7px; display: flex; align-items: center; gap: 5px; color: #8a96a5; font-size: 8px; }
+.lead-ad > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lead-ad .source-mini { width: 16px; height: 16px; }
+.detail-link a { color: #287bb5; text-decoration: none; }
+.detail-link a .icon { width: 12px; }
+@media (max-width: 700px) {
+  .intent-tabs { grid-template-columns: 1fr; gap: 8px; }
+  .intent-tab { padding: 11px 12px; }
+  .intent-tab small { max-width: 220px; }
+}
+
+.flag-icon { width: 27px; height: 19px; flex: 0 0 auto; border-radius: 3px; box-shadow: 0 0 0 1px rgba(20,40,60,.12); }
+.intent-tab-visual .flag-icon { width: 30px; height: 21px; }

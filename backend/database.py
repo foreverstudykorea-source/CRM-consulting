@@ -2,13 +2,27 @@ import json
 import sqlite3
 from datetime import datetime, timedelta, timezone
 
-from .config import ADMIN_EMAIL, ADMIN_PASSWORD, APP_TIMEZONE, DATABASE_PATH, DEMO_MODE, DEMO_PASSWORD, SESSION_TTL_SECONDS
+from .config import ADMIN_EMAIL, ADMIN_PASSWORD, APP_TIMEZONE, DATABASE_PATH, SESSION_TTL_SECONDS
 from .security import hash_password, new_token, token_hash, utc_timestamp, verify_password
-from .seed import LEADS, OPERATORS
 
 STAGES = {"yangi", "kotarmadi", "band", "qiziqdi", "oylab-koradi", "meeting", "qayta-aloqa", "shartnoma", "shartnoma-qildi", "kuzga", "kerak-emas", "sifatsiz"}
-SOURCES = {"Instagram", "Telegram", "Sayt"}
+SOURCES = {"Instagram", "Telegram", "Sayt", "Facebook"}
+INTENTS = {"work-travel", "korea-education", "korean-language", "consulting"}
 COLORS = ["avatar-blue", "avatar-green", "avatar-purple", "avatar-amber", "avatar-red", "avatar-cyan", "avatar-gray"]
+
+
+def classify_intent(data):
+    if isinstance(data, sqlite3.Row):
+        data = dict(data)
+    text = " ".join(str(data.get(key, "") or "") for key in ["service", "form_name", "ad_name", "campaign_name", "note"]).lower()
+    normalized = text.replace("_", " ").replace("-", " ")
+    if any(term in normalized for term in ["work and travel", "work & travel", "workandtravel", "work travel", "germany", "german", "nemis", "deutschland"]):
+        return "work-travel"
+    if any(term in normalized for term in ["koreys tili", "korean language", "til kursi", "topik", "korean course", "koreyscha"]):
+        return "korean-language"
+    if any(term in normalized for term in ["koreya", "korea", "koreyada", "magistr", "bakalavr", "grant", "universitet", "kasbiy ta'lim", "kasbiy talim"]):
+        return "korea-education"
+    return "korea-education"
 
 
 class AppError(Exception):
@@ -35,6 +49,18 @@ def local_datetime(date, time):
 def local_parts(value):
     local = datetime.fromisoformat(value).astimezone(APP_TIMEZONE)
     return local.date().isoformat(), local.strftime("%H:%M")
+
+
+def external_datetime(value):
+    if not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=APP_TIMEZONE)
+        return parsed.astimezone(timezone.utc).isoformat(timespec="seconds")
+    except ValueError:
+        return None
 
 
 def required_text(value, field, maximum):
@@ -131,16 +157,23 @@ class Database:
                 CREATE INDEX IF NOT EXISTS idx_activities_lead ON activities(lead_id, created_at DESC);
                 CREATE INDEX IF NOT EXISTS idx_sessions_expiry ON sessions(expires_at);
             """)
+            lead_columns = {row["name"] for row in connection.execute("PRAGMA table_info(leads)").fetchall()}
+            if "contracted_at" not in lead_columns:
+                connection.execute("ALTER TABLE leads ADD COLUMN contracted_at TEXT")
+            connection.execute("CREATE INDEX IF NOT EXISTS idx_leads_contracted ON leads(contracted_at)")
+            connection.execute("UPDATE leads SET contracted_at = created_at WHERE stage = 'shartnoma-qildi' AND contracted_at IS NULL")
+            metadata_columns = {"ad_id": "TEXT", "ad_name": "TEXT", "adset_id": "TEXT", "adset_name": "TEXT", "campaign_id": "TEXT", "campaign_name": "TEXT", "form_id": "TEXT", "form_name": "TEXT", "platform": "TEXT", "is_organic": "INTEGER", "ad_url": "TEXT", "intent": "TEXT NOT NULL DEFAULT 'consulting'"}
+            for column, definition in metadata_columns.items():
+                if column not in lead_columns:
+                    connection.execute(f"ALTER TABLE leads ADD COLUMN {column} {definition}")
+            connection.execute("CREATE INDEX IF NOT EXISTS idx_leads_intent ON leads(intent)")
+            for row in connection.execute("SELECT id,service,note,ad_name,campaign_name,form_name FROM leads WHERE intent IS NULL OR intent = '' OR intent = 'consulting'").fetchall():
+                connection.execute("UPDATE leads SET intent = ? WHERE id = ?", (classify_intent(row), row["id"]))
             user_count = connection.execute("SELECT COUNT(*) FROM users").fetchone()[0]
             if user_count == 0:
-                if DEMO_MODE:
-                    for name, email, job_title, phone, color in OPERATORS:
-                        self._insert_user(connection, name, email, DEMO_PASSWORD, "employee", job_title, phone, color)
-                    self._insert_user(connection, "Azizbek Aliyev", ADMIN_EMAIL, DEMO_PASSWORD, "admin", "Administrator", "+998 71 200 00 00", "avatar-navy")
-                else:
-                    if len(ADMIN_PASSWORD) < 10:
-                        raise RuntimeError("Production uchun kamida 10 belgili ADMIN_PASSWORD kerak")
-                    self._insert_user(connection, "Azizbek Aliyev", ADMIN_EMAIL, ADMIN_PASSWORD, "admin", "Administrator", "+998 71 200 00 00", "avatar-navy")
+                if len(ADMIN_PASSWORD) < 10:
+                    raise RuntimeError("Production uchun kamida 10 belgili ADMIN_PASSWORD kerak")
+                self._insert_user(connection, "Abu Abdurrohman", ADMIN_EMAIL, ADMIN_PASSWORD, "admin", "Asosiy administrator", "+998994700888", "avatar-navy")
             defaults = {
                 "company": "Forever Study Consulting", "admin": "Azizbek Aliyev", "email": "info@foreverstudy.uz",
                 "phone": "+998 71 200 00 00", "address": "Toshkent shahri, Mirzo Ulug‘bek tumani",
@@ -148,27 +181,11 @@ class Database:
             }
             for key, value in defaults.items():
                 connection.execute("INSERT OR IGNORE INTO settings(key,value) VALUES (?,?)", (key, value))
-            if DEMO_MODE and connection.execute("SELECT COUNT(*) FROM leads").fetchone()[0] == 0:
-                self._seed_leads(connection)
             connection.execute("DELETE FROM sessions WHERE expires_at < ?", (utc_timestamp(),))
 
     def _insert_user(self, connection, name, email, password, role, job_title, phone, color):
         cursor = connection.execute("INSERT INTO users(name,email,password_hash,role,job_title,phone,color,created_at) VALUES (?,?,?,?,?,?,?,?)", (name, email.lower(), hash_password(password), role, job_title, phone, color, utc_now()))
         return cursor.lastrowid
-
-    def _seed_leads(self, connection):
-        now = datetime.now(APP_TIMEZONE)
-        owner_ids = {int(email.split("@")[0].replace("operator", "")): row["id"] for name, email, *rest in OPERATORS for row in connection.execute("SELECT id,email FROM users WHERE email = ?", (email,)).fetchall()}
-        for index, (name, phone, stage, source, service, days, callback_day, callback_time, owner_index, note) in enumerate(LEADS):
-            created = (now - timedelta(days=days, hours=-(9 + index % 8 - now.hour), minutes=-(index * 7 % 60 - now.minute))).astimezone(timezone.utc).isoformat(timespec="seconds")
-            owner_id = owner_ids[owner_index]
-            cursor = connection.execute("INSERT INTO leads(external_id,name,phone,phone_normalized,source,service,stage,owner_id,created_by,note,color,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", (f"demo-{index + 1}", name, phone, self._phone(phone), source, service, stage, owner_id, owner_id, note, COLORS[(owner_index - 1) % len(COLORS)], created, created))
-            lead_id = cursor.lastrowid
-            connection.execute("INSERT INTO activities(lead_id,actor_id,title,text,created_at) VALUES (?,?,?,?,?)", (lead_id, owner_id, "Lead yaratildi", f"{source} orqali tizimga qo‘shildi.", created))
-            if callback_day is not None:
-                callback = now + timedelta(days=callback_day)
-                scheduled = local_datetime(callback.date().isoformat(), callback_time)
-                connection.execute("INSERT INTO follow_ups(lead_id,scheduled_at,note,created_by,created_at) VALUES (?,?,?,?,?)", (lead_id, scheduled, note, owner_id, created))
 
     def _phone(self, phone):
         normalized = "".join(character for character in str(phone or "") if character.isdigit())
@@ -184,8 +201,18 @@ class Database:
         return {"id": row["id"], "name": row["name"], "role": row["job_title"], "systemRole": row["role"], "phone": row["phone"], "email": row["email"], "online": bool(row["online"]), "color": row["color"]}
 
     def user_by_email(self, email):
+        raw = str(email or "").strip().lower()
+        digits = "".join(character for character in raw if character.isdigit())
+        candidates = [raw]
+        if len(digits) >= 9:
+            candidates.extend([f"+{digits}", digits])
+        placeholders = ",".join("?" for _ in candidates)
         with self.connect() as connection:
-            return connection.execute("SELECT * FROM users WHERE email = ? AND active = 1", (str(email or "").lower(),)).fetchone()
+            return connection.execute(f"SELECT * FROM users WHERE email IN ({placeholders}) AND active = 1 LIMIT 1", candidates).fetchone()
+
+    def user_by_id(self, user_id):
+        with self.connect() as connection:
+            return connection.execute("SELECT * FROM users WHERE id = ? AND active = 1", (int(user_id),)).fetchone()
 
     def create_session(self, user_id):
         token = new_token()
@@ -245,7 +272,7 @@ class Database:
         if stage not in STAGES:
             raise AppError(422, "Status noto‘g‘ri")
         phone = required_text(data.get("phone", current["phone"] if current else ""), "Telefon", 30)
-        return {
+        values = {
             "name": required_text(data.get("name", current["name"] if current else ""), "Ism va familiya", 120),
             "phone": phone,
             "phone_normalized": self._phone(phone),
@@ -254,6 +281,17 @@ class Database:
             "stage": stage,
             "note": str(data.get("note", current["note"] if current else "") or "").strip()[:4000]
         }
+        for key in ["ad_id", "ad_name", "adset_id", "adset_name", "campaign_id", "campaign_name", "form_id", "form_name", "platform", "ad_url"]:
+            values[key] = str(data.get(key, current[key] if current else "") or "").strip()[:250]
+        if values["ad_url"] and not values["ad_url"].startswith(("https://", "http://")):
+            raise AppError(422, "Reklama/video linki http yoki https bilan boshlanishi kerak")
+        organic = data.get("is_organic", current.get("is_organic") if current else None)
+        values["is_organic"] = None if organic in (None, "") else int(organic is True or str(organic).lower() in {"true", "1", "yes"})
+        intent = str(data.get("intent") or classify_intent(values))
+        if intent not in INTENTS:
+            raise AppError(422, "Lead maqsadi noto‘g‘ri")
+        values["intent"] = intent
+        return values
 
     def _owner(self, connection, user, data, current=None):
         if user["role"] != "admin":
@@ -301,11 +339,15 @@ class Database:
             callback = self._validate_callback(data.get("callback"), values["stage"], values["note"], data.get("action", ""))
             timestamp = created_at or utc_now()
             color = connection.execute("SELECT color FROM users WHERE id = ?", (owner_id,)).fetchone()
-            cursor = connection.execute("INSERT INTO leads(external_id,name,phone,phone_normalized,source,service,stage,owner_id,created_by,note,color,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", (external_id, values["name"], values["phone"], values["phone_normalized"], values["source"], values["service"], values["stage"], owner_id, created_by or user["id"], values["note"], color[0] if color else COLORS[0], timestamp, timestamp))
+            columns = ["external_id", "name", "phone", "phone_normalized", "source", "service", "stage", "owner_id", "created_by", "note", "ad_id", "ad_name", "adset_id", "adset_name", "campaign_id", "campaign_name", "form_id", "form_name", "platform", "is_organic", "ad_url", "intent", "color", "created_at", "updated_at"]
+            parameters = [external_id, values["name"], values["phone"], values["phone_normalized"], values["source"], values["service"], values["stage"], owner_id, created_by or user["id"], values["note"], values["ad_id"], values["ad_name"], values["adset_id"], values["adset_name"], values["campaign_id"], values["campaign_name"], values["form_id"], values["form_name"], values["platform"], values["is_organic"], values["ad_url"], values["intent"], color[0] if color else COLORS[0], timestamp, timestamp]
+            cursor = connection.execute(f"INSERT INTO leads({','.join(columns)}) VALUES ({','.join('?' for _ in columns)})", parameters)
             lead_id = cursor.lastrowid
             self._add_activity(connection, lead_id, created_by or user["id"], "Lead yaratildi", f"{values['source']} orqali tizimga qo‘shildi.", timestamp)
-            if values["stage"] == "shartnoma-qildi" and callback:
-                callback["done"] = True
+            if values["stage"] == "shartnoma-qildi":
+                connection.execute("UPDATE leads SET contracted_at = ? WHERE id = ?", (timestamp, lead_id))
+                if callback:
+                    callback["done"] = True
             self._upsert_followup(connection, lead_id, callback, created_by or user["id"], values["note"])
             return self._get_lead(connection, user, lead_id)
 
@@ -321,7 +363,10 @@ class Database:
             callback = self._validate_callback(data.get("callback", current["callback"]), values["stage"], values["note"], data.get("action", ""))
             if values["stage"] == "shartnoma-qildi" and callback:
                 callback["done"] = True
-            connection.execute("UPDATE leads SET name=?,phone=?,phone_normalized=?,source=?,service=?,stage=?,owner_id=?,note=?,version=version+1,updated_at=? WHERE id=?", (values["name"], values["phone"], values["phone_normalized"], values["source"], values["service"], values["stage"], owner_id, values["note"], utc_now(), lead_id))
+            contracted_at = (current.get("contractedAt") or utc_now()) if values["stage"] == "shartnoma-qildi" else None
+            columns = ["name", "phone", "phone_normalized", "source", "service", "stage", "owner_id", "note", "ad_id", "ad_name", "adset_id", "adset_name", "campaign_id", "campaign_name", "form_id", "form_name", "platform", "is_organic", "ad_url", "intent", "contracted_at"]
+            parameters = [values["name"], values["phone"], values["phone_normalized"], values["source"], values["service"], values["stage"], owner_id, values["note"], values["ad_id"], values["ad_name"], values["adset_id"], values["adset_name"], values["campaign_id"], values["campaign_name"], values["form_id"], values["form_name"], values["platform"], values["is_organic"], values["ad_url"], values["intent"], contracted_at]
+            connection.execute(f"UPDATE leads SET {','.join(f'{column} = ?' for column in columns)},version=version+1,updated_at=? WHERE id=?", [*parameters, utc_now(), lead_id])
             if callback_provided:
                 self._upsert_followup(connection, lead_id, callback, user["id"], values["note"])
             action = data.get("action", "edit")
@@ -411,8 +456,9 @@ class Database:
             result.append({
                 "id": row["id"], "externalId": row["external_id"], "name": row["name"], "phone": row["phone"], "source": row["source"],
                 "service": row["service"], "stage": row["stage"], "ownerId": row["owner_id"], "owner": row["owner_name"] or "Taqsimlanmagan",
+                "adId": row["ad_id"], "adName": row["ad_name"], "adsetId": row["adset_id"], "adsetName": row["adset_name"], "campaignId": row["campaign_id"], "campaignName": row["campaign_name"], "formId": row["form_id"], "formName": row["form_name"], "platform": row["platform"], "isOrganic": None if row["is_organic"] is None else bool(row["is_organic"]), "adUrl": row["ad_url"], "intent": row["intent"],
                 "createdBy": row["created_by"], "createdByName": row["creator_name"], "note": row["note"], "color": row["owner_color"] or row["color"],
-                "version": row["version"], "createdAt": row["created_at"], "updatedAt": row["updated_at"], "callback": callback,
+                "version": row["version"], "createdAt": row["created_at"], "updatedAt": row["updated_at"], "contractedAt": row["contracted_at"], "callback": callback,
                 "history": history_map.get(row["id"], [])
             })
         return result
@@ -423,18 +469,24 @@ class Database:
                 operators = connection.execute("SELECT * FROM users WHERE role = 'employee' AND active = 1 ORDER BY id").fetchall()
             else:
                 operators = connection.execute("SELECT * FROM users WHERE id = ? AND active = 1", (user["id"],)).fetchall()
-            return {"leads": self.list_leads(user), "operators": [self._operator(row) for row in operators], "settings": self.get_settings(), "demoMode": DEMO_MODE}
+            return {"leads": self.list_leads(user), "operators": [self._operator(row) for row in operators], "settings": self.get_settings()}
 
     def create_operator(self, data):
         name = required_text(data.get("name"), "Ism va familiya", 120)
-        email = required_text(data.get("email"), "Email", 180).lower()
+        email = required_text(data.get("email"), "Email yoki telefon", 180).lower()
+        digits = "".join(character for character in email if character.isdigit())
+        if len(digits) >= 9 and (email.startswith("+") or email[0].isdigit()):
+            email = f"+{digits}"
         password = required_text(data.get("password"), "Vaqtinchalik parol", 200)
         if len(password) < 10:
             raise AppError(422, "Parol kamida 10 belgidan iborat bo‘lishi kerak")
+        role = str(data.get("role", "employee") or "employee")
+        if role not in {"admin", "employee"}:
+            raise AppError(422, "Rol admin yoki employee bo‘lishi kerak")
         with self.connect() as connection:
             if connection.execute("SELECT 1 FROM users WHERE email = ?", (email,)).fetchone():
                 raise AppError(409, "Bu email bilan foydalanuvchi mavjud")
-            user_id = self._insert_user(connection, name, email, password, "employee", required_text(data.get("jobTitle", "Operator"), "Lavozim", 80), str(data.get("phone", ""))[:30], COLORS[connection.execute("SELECT COUNT(*) FROM users").fetchone()[0] % len(COLORS)])
+            user_id = self._insert_user(connection, name, email, password, role, required_text(data.get("jobTitle", "Operator"), "Lavozim", 80), str(data.get("phone", ""))[:30], COLORS[connection.execute("SELECT COUNT(*) FROM users").fetchone()[0] % len(COLORS)])
             return self._operator(connection.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone())
 
     def due_reminders(self, user):
@@ -464,16 +516,69 @@ class Database:
                     if not owner or owner["role"] != "employee":
                         raise AppError(422, "owner_email bo‘yicha xodim topilmadi")
                     owner_id = owner["id"]
-                data = {"name": row.get("name"), "phone": row.get("phone"), "source": row.get("source", "Sayt"), "service": row.get("service", "Konsultatsiya"), "stage": "yangi", "note": row.get("note", ""), "ownerId": owner_id}
-                lead = self.create_lead(admin, data, external_id=external_id, created_by=owner_id or admin["id"])
+                source_map = {"ig": "Instagram", "instagram": "Instagram", "tg": "Telegram", "telegram": "Telegram", "fb": "Facebook", "facebook": "Facebook"}
+                source_key = str(row.get("source", "Sayt")).strip().lower()
+                data = {
+                    "name": row.get("name"), "phone": row.get("phone"), "source": source_map.get(source_key, "Sayt"),
+                    "service": row.get("service") or row.get("form_name") or "Konsultatsiya", "stage": row.get("stage", "yangi"), "note": row.get("note", ""), "ownerId": owner_id,
+                    "ad_id": row.get("ad_id", ""), "ad_name": row.get("ad_name", ""), "adset_id": row.get("adset_id", ""), "adset_name": row.get("adset_name", ""),
+                    "campaign_id": row.get("campaign_id", ""), "campaign_name": row.get("campaign_name", ""), "form_id": row.get("form_id", ""), "form_name": row.get("form_name", ""),
+                    "platform": source_key, "is_organic": row.get("is_organic"), "ad_url": row.get("ad_url", ""), "intent": row.get("intent") or classify_intent(row)
+                }
+                with self.connect() as connection:
+                    if connection.execute("SELECT 1 FROM leads WHERE phone_normalized = ? AND source = ?", (self._phone(data["phone"]), data["source"])).fetchone():
+                        duplicates.append(external_id)
+                        continue
+                lead = self.create_lead(admin, data, external_id=external_id, created_at=external_datetime(row.get("created_time")), created_by=owner_id or admin["id"])
                 imported.append({"external_id": external_id, "id": lead["id"]})
             except AppError as error:
                 errors.append({"row": index + 1, "message": error.message})
         return {"imported": imported, "duplicates": duplicates, "errors": errors}
 
-    def reset_demo(self, user):
-        if not DEMO_MODE:
-            raise AppError(404, "Demo rejim o‘chirilgan")
+    def report(self, user, period="weekly", anchor=None):
+        if period not in {"daily", "weekly", "monthly"}:
+            raise AppError(422, "Hisobot davri daily, weekly yoki monthly bo‘lishi kerak")
+        try:
+            anchor_date = datetime.fromisoformat(anchor).date() if anchor else datetime.now(APP_TIMEZONE).date()
+        except ValueError:
+            raise AppError(422, "Hisobot sanasi noto‘g‘ri")
+        if period == "daily":
+            start = anchor_date
+            end = start + timedelta(days=1)
+            label = start.strftime("%d.%m.%Y")
+        elif period == "weekly":
+            start = anchor_date - timedelta(days=anchor_date.weekday())
+            end = start + timedelta(days=7)
+            label = f"{start.strftime('%d.%m.%Y')} – {(end - timedelta(days=1)).strftime('%d.%m.%Y')}"
+        else:
+            start = anchor_date.replace(day=1)
+            end = datetime(start.year + (1 if start.month == 12 else 0), 1 if start.month == 12 else start.month + 1, 1).date()
+            month_names = ["Yanvar", "Fevral", "Mart", "Aprel", "May", "Iyun", "Iyul", "Avgust", "Sentabr", "Oktabr", "Noyabr", "Dekabr"]
+            label = f"{month_names[start.month - 1]} {start.year}"
+        start_utc = datetime.combine(start, datetime.min.time(), tzinfo=APP_TIMEZONE).astimezone(timezone.utc).isoformat()
+        end_utc = datetime.combine(end, datetime.min.time(), tzinfo=APP_TIMEZONE).astimezone(timezone.utc).isoformat()
         with self.connect() as connection:
-            connection.execute("DELETE FROM leads")
-            self._seed_leads(connection)
+            if user["role"] == "admin":
+                operators = connection.execute("SELECT * FROM users WHERE role = 'employee' AND active = 1 ORDER BY id").fetchall()
+            else:
+                operators = connection.execute("SELECT * FROM users WHERE id = ? AND active = 1", (user["id"],)).fetchall()
+            employees = []
+            stage_keys = ["yangi", "kotarmadi", "band", "qiziqdi", "oylab-koradi", "meeting", "qayta-aloqa", "shartnoma", "shartnoma-qildi", "kuzga", "kerak-emas", "sifatsiz"]
+            for operator in operators:
+                rows = connection.execute("SELECT stage FROM leads WHERE owner_id = ? AND created_at >= ? AND created_at < ?", (operator["id"], start_utc, end_utc)).fetchall()
+                stage_counts = {key: 0 for key in stage_keys}
+                for row in rows:
+                    stage_counts[row["stage"]] = stage_counts.get(row["stage"], 0) + 1
+                contracts = connection.execute("SELECT COUNT(*) FROM leads WHERE owner_id = ? AND contracted_at >= ? AND contracted_at < ?", (operator["id"], start_utc, end_utc)).fetchone()[0]
+                calls = connection.execute("SELECT COUNT(*) FROM follow_ups f JOIN leads l ON l.id = f.lead_id WHERE l.owner_id = ? AND f.done = 1 AND f.completed_at >= ? AND f.completed_at < ?", (operator["id"], start_utc, end_utc)).fetchone()[0]
+                total = len(rows)
+                qualified = sum(stage_counts.get(stage, 0) for stage in ["qiziqdi", "meeting", "shartnoma", "shartnoma-qildi"])
+                employees.append({
+                    "id": operator["id"], "name": operator["name"], "total": total, "calls": calls,
+                    "interested": stage_counts["qiziqdi"], "qualified": qualified, "unqualified": stage_counts["sifatsiz"],
+                    "contracts": contracts, "conversion": round(contracts / total * 100, 1) if total else 0, "stages": stage_counts
+                })
+            summary_keys = ["total", "calls", "interested", "qualified", "unqualified", "contracts"]
+            summary = {key: sum(employee[key] for employee in employees) for key in summary_keys}
+            summary["conversion"] = round(summary["contracts"] / summary["total"] * 100, 1) if summary["total"] else 0
+            return {"period": period, "label": label, "anchor": start.isoformat(), "start": start_utc, "end": end_utc, "summary": summary, "employees": employees}

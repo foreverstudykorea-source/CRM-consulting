@@ -8,10 +8,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
-from .config import ADMIN_EMAIL, APP_ENV, BASE_DIR, DEMO_MODE, SESSION_COOKIE_SECURE, SESSION_TTL_SECONDS, WEBHOOK_SECRET
+from .config import ADMIN_EMAIL, APP_ENV, BASE_DIR, SESSION_COOKIE_SECURE, SESSION_TTL_SECONDS, WEBHOOK_SECRET
 from .database import AppError, Database
 from .security import clear_session_cookie, constant_time_equal, parse_cookies, session_cookie, verify_password
-from .seed import OPERATORS
 
 STATIC_FILES = {"index.html", "styles.css", "app.js", "auth.js", "api.js", "favicon.svg"}
 
@@ -108,15 +107,14 @@ class CRMHandler(BaseHTTPRequestHandler):
                     connection.execute("SELECT 1").fetchone()
                 return self.send_json(200, {"status": "ok", "database": "connected", "environment": APP_ENV})
             if path == "/api/config" and self.command == "GET":
-                accounts = [{"id": "admin", "name": "Azizbek Aliyev", "role": "admin", "operatorId": None, "email": ADMIN_EMAIL}] + [{"id": f"employee-{index}", "name": name, "role": "employee", "operatorId": index, "email": email} for index, (name, email, *rest) in enumerate(OPERATORS, 1)] if DEMO_MODE else []
-                return self.send_json(200, {"demoMode": DEMO_MODE, "demoAccounts": accounts})
+                return self.send_json(200, {"environment": APP_ENV})
             if path == "/api/auth/login" and self.command == "POST":
                 return self.login()
             if path == "/api/integrations/sheets" and self.command == "POST":
                 return self.sheets_webhook()
             session = self.session()
             if path == "/api/auth/me" and self.command == "GET":
-                return self.send_json(200, {"user": session["account"], "csrfToken": session["csrf"], "demoMode": DEMO_MODE})
+                return self.send_json(200, {"user": session["account"], "csrfToken": session["csrf"]})
             if path == "/api/auth/change-password" and self.command == "POST":
                 self.require_csrf(session)
                 data = self.read_json()
@@ -166,13 +164,19 @@ class CRMHandler(BaseHTTPRequestHandler):
                 self.require_admin(session)
                 self.database.update_settings(self.read_json())
                 return self.send_json(200, self.database.get_settings())
-            if path == "/api/demo/reset" and self.command == "POST":
+            if path == "/api/reports" and self.command == "GET":
+                query = parse_qs(parsed.query)
+                return self.send_json(200, self.database.report(session["user"], query.get("period", ["weekly"])[0], query.get("anchor", [None])[0]))
+            if path == "/api/demo/purge" and self.command == "POST":
                 self.require_csrf(session)
                 self.require_admin(session)
-                self.database.reset_demo(session["user"])
+                self.database.purge_demo_leads(session["user"])
                 return self.send_json(200, {"ok": True})
             if path == "/api/export.csv" and self.command == "GET":
-                return self.export_csv(session["user"], parse_qs(parsed.query))
+                query = parse_qs(parsed.query)
+                if "period" in query:
+                    return self.export_report_csv(session["user"], query["period"][0], query.get("anchor", [None])[0])
+                return self.export_csv(session["user"], query)
             raise AppError(404, "API manzili topilmadi")
         except AppError as error:
             self.send_json(error.status, {"error": error.message})
@@ -193,7 +197,7 @@ class CRMHandler(BaseHTTPRequestHandler):
             raise AppError(401, "Email yoki parol noto‘g‘ri")
         self.reset_login_failures(ip)
         token, csrf = self.database.create_session(user["id"])
-        return self.send_json(200, {"user": self.database._account(user), "csrfToken": csrf, "demoMode": DEMO_MODE}, {"Set-Cookie": session_cookie(token, SESSION_TTL_SECONDS, SESSION_COOKIE_SECURE)})
+        return self.send_json(200, {"user": self.database._account(user), "csrfToken": csrf}, {"Set-Cookie": session_cookie(token, SESSION_TTL_SECONDS, SESSION_COOKIE_SECURE)})
 
     def sheets_webhook(self):
         if not WEBHOOK_SECRET:
@@ -210,6 +214,19 @@ class CRMHandler(BaseHTTPRequestHandler):
         if not admin:
             raise AppError(500, "Webhook administratori topilmadi")
         return self.send_json(200, self.database.import_sheet_rows(rows, admin))
+
+    def export_report_csv(self, user, period, anchor=None):
+        report = self.database.report(user, period, anchor)
+        output = io.StringIO()
+        writer = csv.writer(output)
+        writer.writerow(["Hisobot davri", report["label"]])
+        writer.writerow(["Xodim", "Leadlar", "Bajarilgan qo‘ng‘iroqlar", "Qiziqdi", "Sifatli lead", "Sifatsiz lead", "Shartnoma", "Konversiya %"])
+        for employee in report["employees"]:
+            writer.writerow([employee["name"], employee["total"], employee["calls"], employee["interested"], employee["qualified"], employee["unqualified"], employee["contracts"], employee["conversion"]])
+        writer.writerow([])
+        writer.writerow(["Jami", report["summary"]["total"], report["summary"]["calls"], report["summary"]["interested"], report["summary"]["qualified"], report["summary"]["unqualified"], report["summary"]["contracts"], report["summary"]["conversion"]])
+        content = ("\ufeff" + output.getvalue()).encode("utf-8")
+        self.send_bytes(200, content, "text/csv; charset=utf-8", {"Content-Disposition": f'attachment; filename="forever-crm-{period}-report.csv"', "Cache-Control": "no-store"})
 
     def export_csv(self, user, query):
         filters = {key: values[0] for key, values in query.items()}

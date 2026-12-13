@@ -4,8 +4,6 @@
   }
   let csrfToken = null;
   let user = null;
-  let demoMode = false;
-  let demoAccounts = [];
 
   async function request(path, options = {}) {
     const config = { credentials: "same-origin", ...options };
@@ -24,14 +22,8 @@
   function setSession(data) {
     if (data.user !== undefined) user = data.user;
     if ("csrfToken" in data) csrfToken = data.csrfToken;
-    if (data.demoMode !== undefined) demoMode = data.demoMode;
   }
-  async function loadConfig() {
-    const data = await request("/api/config");
-    demoMode = data.demoMode;
-    demoAccounts = data.demoAccounts || [];
-    return data;
-  }
+  async function loadConfig() { return request("/api/config"); }
   async function login(email, password) {
     const data = await request("/api/auth/login", { method: "POST", body: { email, password } });
     setSession(data);
@@ -54,15 +46,16 @@
 
   window.ForeverAPI = {
     request, setSession, loadConfig, login, me, logout, bootstrap, exportCSV,
-    get user() { return user; }, get demoMode() { return demoMode; }, get demoAccounts() { return demoAccounts; },
+    get user() { return user; },
     get leads() { return request("/api/leads"); },
     createLead: data => request("/api/leads", { method: "POST", body: data }),
     updateLead: (id, data) => request(`/api/leads/${id}`, { method: "PUT", body: data }),
     deleteLead: id => request(`/api/leads/${id}`, { method: "DELETE" }),
     createOperator: data => request("/api/operators", { method: "POST", body: data }),
     updateSettings: data => request("/api/settings", { method: "PUT", body: data }),
-    resetDemo: () => request("/api/demo/reset", { method: "POST", body: {} }),
     changePassword: data => request("/api/auth/change-password", { method: "POST", body: data }),
+    report: (period, anchor) => request(`/api/reports?period=${encodeURIComponent(period)}${anchor ? `&anchor=${encodeURIComponent(anchor)}` : ""}`),
+    exportReportCSV: (period, anchor) => exportCSV(`?period=${encodeURIComponent(period)}${anchor ? `&anchor=${encodeURIComponent(anchor)}` : ""}`),
     reminders: () => request("/api/reminders"),
     acknowledgeReminder: id => request(`/api/reminders/${id}/ack`, { method: "POST", body: {} })
   };
