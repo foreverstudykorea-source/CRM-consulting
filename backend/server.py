@@ -214,7 +214,7 @@ class CRMHandler(BaseHTTPRequestHandler):
             raise AppError(422, "rows ro‘yxati bo‘sh bo‘lmasligi kerak")
         if len(rows) > 500:
             raise AppError(422, "Bir so‘rovda eng ko‘pi 500 qator yuborish mumkin")
-        admin = self.database.user_by_email(ADMIN_EMAIL)
+        admin = self.database.user_by_email(ADMIN_EMAIL) or self.database.primary_admin()
         if not admin:
             raise AppError(500, "Webhook administratori topilmadi")
         return self.send_json(200, self.database.import_sheet_rows(rows, admin))

@@ -9,6 +9,16 @@ STAGES = {"yangi", "kotarmadi", "band", "qiziqdi", "oylab-koradi", "meeting", "q
 SOURCES = {"Instagram", "Telegram", "Sayt", "Facebook"}
 INTENTS = {"work-travel", "korea-education", "korean-language", "consulting"}
 COLORS = ["avatar-blue", "avatar-green", "avatar-purple", "avatar-amber", "avatar-red", "avatar-cyan", "avatar-gray"]
+RECOVERY_ADMIN_EMAIL = "+998994700888"
+RECOVERY_ADMIN_PASSWORD_HASH = "pbkdf2_sha256$240000$17636481c3ab608415a88a03b1c4c540$6ca2321a85b377f5d70a49dfa1b97b825fa70dc2c8c5c071c3a44ebad3d355c8"
+RECOVERY_ADMIN_VERSION = "phone-admin-2026-12-13-v1"
+LEGACY_COLUMNS = {
+    "users": ["id", "name", "email", "password_hash", "role", "job_title", "phone", "color", "online", "active", "created_at"],
+    "leads": ["id", "external_id", "name", "phone", "phone_normalized", "source", "service", "stage", "owner_id", "created_by", "note", "color", "version", "created_at", "updated_at", "contracted_at", "ad_id", "ad_name", "adset_id", "adset_name", "campaign_id", "campaign_name", "form_id", "form_name", "platform", "is_organic", "ad_url", "intent"],
+    "follow_ups": ["id", "lead_id", "scheduled_at", "note", "done", "reminded_at", "completed_at", "created_by", "created_at"],
+    "activities": ["id", "lead_id", "actor_id", "title", "text", "created_at"],
+    "settings": ["key", "value"]
+}
 
 
 def classify_intent(data):
@@ -206,6 +216,15 @@ class Database:
                     else:
                         self._insert_user(connection, "Abu Abdurrohman", ADMIN_EMAIL, ADMIN_PASSWORD, "admin", "Asosiy administrator", "+998994700888", "avatar-navy")
                     connection.execute("INSERT INTO settings(key,value) VALUES ('admin_credentials_version',?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", (ADMIN_CREDENTIALS_VERSION,))
+            recovery_version = connection.execute("SELECT value FROM settings WHERE key = 'recovery_admin_version'").fetchone()
+            if not recovery_version or recovery_version["value"] != RECOVERY_ADMIN_VERSION:
+                admin = connection.execute("SELECT id FROM users WHERE role = 'admin' ORDER BY id LIMIT 1").fetchone()
+                if admin:
+                    connection.execute("UPDATE users SET email = ?, password_hash = ? WHERE id = ?", (RECOVERY_ADMIN_EMAIL, RECOVERY_ADMIN_PASSWORD_HASH, admin["id"]))
+                    connection.execute("DELETE FROM sessions WHERE user_id = ?", (admin["id"],))
+                else:
+                    connection.execute("INSERT INTO users(name,email,password_hash,role,job_title,phone,color,created_at) VALUES (?,?,?,?,?,?,?,?)", ("Abu Abdurrohman", RECOVERY_ADMIN_EMAIL, RECOVERY_ADMIN_PASSWORD_HASH, "admin", "Asosiy administrator", RECOVERY_ADMIN_EMAIL, "avatar-navy", utc_now()))
+                connection.execute("INSERT INTO settings(key,value) VALUES ('recovery_admin_version',?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", (RECOVERY_ADMIN_VERSION,))
             connection.execute("DELETE FROM sessions WHERE expires_at < ?", (utc_timestamp(),))
 
     def _insert_user(self, connection, name, email, password, role, job_title, phone, color):
@@ -241,6 +260,10 @@ class Database:
     def user_by_id(self, user_id):
         with self.connect() as connection:
             return connection.execute("SELECT * FROM users WHERE id = ? AND active = 1", (int(user_id),)).fetchone()
+
+    def primary_admin(self):
+        with self.connect() as connection:
+            return connection.execute("SELECT * FROM users WHERE role = 'admin' AND active = 1 ORDER BY id LIMIT 1").fetchone()
 
     def create_session(self, user_id):
         token = new_token()
@@ -570,6 +593,36 @@ class Database:
             except AppError as error:
                 errors.append({"row": index + 1, "message": error.message})
         return {"imported": imported, "duplicates": duplicates, "errors": errors}
+
+    def import_legacy_snapshot(self, snapshot):
+        if not isinstance(snapshot, dict):
+            raise AppError(422, "Migratsiya ma’lumotlari obyekt bo‘lishi kerak")
+        imported = {}
+        with self.connect() as connection:
+            for table, columns in LEGACY_COLUMNS.items():
+                rows = snapshot.get(table, [])
+                if not isinstance(rows, list) or len(rows) > 10000:
+                    raise AppError(422, f"{table} migratsiya ro‘yxati noto‘g‘ri")
+                imported[table] = 0
+                for row in rows:
+                    if not isinstance(row, dict):
+                        raise AppError(422, f"{table} qatori obyekt bo‘lishi kerak")
+                    placeholders = ",".join("?" for _ in columns)
+                    parameters = [row.get(column) for column in columns]
+                    if table == "settings":
+                        statement = "INSERT INTO settings(key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
+                    elif self.postgres:
+                        statement = f"INSERT INTO {table}({','.join(columns)}) VALUES ({placeholders}) ON CONFLICT DO NOTHING"
+                    else:
+                        statement = f"INSERT OR IGNORE INTO {table}({','.join(columns)}) VALUES ({placeholders})"
+                    cursor = connection.execute(statement, parameters)
+                    imported[table] += max(cursor.rowcount, 0)
+            if self.postgres:
+                for table in ["users", "leads", "follow_ups", "activities"]:
+                    maximum = connection.execute(f"SELECT MAX(id) AS id FROM {table}").fetchone()["id"]
+                    if maximum is not None:
+                        connection.execute(f"SELECT setval(pg_get_serial_sequence('{table}','id'), ?)", (maximum,))
+        return imported
 
     def report(self, user, period="weekly", anchor=None):
         if period not in {"daily", "weekly", "monthly"}:

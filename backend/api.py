@@ -169,7 +169,7 @@ async def sheets_webhook(request: Request):
         raise AppError(422, "rows ro‘yxati bo‘sh bo‘lmasligi kerak")
     if len(rows) > 500:
         raise AppError(422, "Bir so‘rovda eng ko‘pi 500 qator yuborish mumkin")
-    admin = database.user_by_email(ADMIN_EMAIL)
+    admin = database.user_by_email(ADMIN_EMAIL) or database.primary_admin()
     if not admin:
         raise AppError(500, "Webhook administratori topilmadi")
     return json_response(200, database.import_sheet_rows(rows, admin))
@@ -262,6 +262,14 @@ async def create_operator(request: Request):
     require_csrf(request, session)
     require_admin(session)
     return json_response(201, database.create_operator(await read_json(request)))
+
+
+@app.post("/api/admin/import-sqlite")
+async def import_sqlite(request: Request):
+    session = current_session(request)
+    require_csrf(request, session)
+    require_admin(session)
+    return json_response(200, database.import_legacy_snapshot(await read_json(request)))
 
 
 @app.put("/api/settings")
