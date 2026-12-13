@@ -7,7 +7,11 @@ database.initialize()
 
 
 class handler(CRMHandler):
-    pass
+    def handle_request(self):
+        try:
+            super().handle_request()
+        except Exception as error:
+            self.send_json(500, {"error": "Backend diagnostikasi", "detail": f"{type(error).__name__}: {error}"})
 
 
 handler.database = database
