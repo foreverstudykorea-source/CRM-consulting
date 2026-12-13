@@ -15,7 +15,7 @@ from .config import ADMIN_EMAIL, APP_ENV, BASE_DIR, SESSION_COOKIE_SECURE, SESSI
 from .database import AppError, Database
 from .security import clear_session_cookie, constant_time_equal, session_cookie, verify_password
 
-STATIC_FILES = {"index.html", "styles.css", "app.js", "auth.js", "api.js", "favicon.svg"}
+STATIC_FILES = {"index.html", "styles.css", "app.js", "auth.js", "api.js", "favicon.svg", "favicon.png", "favicon.ico"}
 SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",

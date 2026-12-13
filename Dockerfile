@@ -9,7 +9,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 COPY backend ./backend
-COPY server.py backup.py index.html styles.css app.js auth.js api.js ./
+COPY server.py backup.py index.html styles.css app.js auth.js api.js favicon.png favicon.ico ./
 RUN mkdir -p /data && useradd --create-home --uid 10001 crm && chown -R crm:crm /data /app
 USER crm
 EXPOSE 8000
