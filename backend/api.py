@@ -1,0 +1,353 @@
+import csv
+import io
+import json
+import mimetypes
+import threading
+import time
+from contextlib import asynccontextmanager
+from pathlib import Path
+from urllib.parse import parse_qs
+
+from fastapi import FastAPI, Request
+from fastapi.responses import FileResponse, JSONResponse, Response
+
+from .config import ADMIN_EMAIL, APP_ENV, BASE_DIR, SESSION_COOKIE_SECURE, SESSION_TTL_SECONDS, WEBHOOK_SECRET
+from .database import AppError, Database
+from .security import clear_session_cookie, constant_time_equal, session_cookie, verify_password
+
+STATIC_FILES = {"index.html", "styles.css", "app.js", "auth.js", "api.js", "favicon.svg"}
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "same-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://images.unsplash.com; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+}
+
+database = Database()
+login_attempts = {}
+rate_lock = threading.Lock()
+
+
+@asynccontextmanager
+async def lifespan(application):
+    database.initialize()
+    yield
+
+
+app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+
+
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    response = await call_next(request)
+    for key, value in SECURITY_HEADERS.items():
+        response.headers[key] = value
+    return response
+
+
+def json_response(status, data, extra=None):
+    return JSONResponse(status_code=status, content=data, headers={"Cache-Control": "no-store", **(extra or {})})
+
+
+@app.exception_handler(AppError)
+async def handle_app_error(request: Request, error):
+    return json_response(error.status, {"error": error.message})
+
+
+async def handle_value_error(request: Request, error):
+    return json_response(422, {"error": f"Ma’lumot formati noto‘g‘ri: {error}"})
+
+
+for exception_type in (ValueError, TypeError):
+    app.add_exception_handler(exception_type, handle_value_error)
+
+
+@app.exception_handler(Exception)
+async def handle_server_error(request: Request, error):
+    print(f"Server xatosi: {type(error).__name__}: {error}")
+    return json_response(500, {"error": "Serverda kutilmagan xato yuz berdi"})
+
+
+def client_ip(request: Request):
+    forwarded = request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
+    return forwarded or (request.client.host if request.client else "unknown")
+
+
+def current_session(request: Request, required=True):
+    token = request.cookies.get("forever_session")
+    session = database.get_session(token)
+    if required and not session:
+        raise AppError(401, "Sessiya tugagan. Qaytadan kiring")
+    return session
+
+
+def require_csrf(request: Request, session):
+    if not constant_time_equal(request.headers.get("X-CSRF-Token"), session["csrf"]):
+        raise AppError(403, "CSRF token noto‘g‘ri yoki mavjud emas")
+
+
+def require_admin(session):
+    if session["user"]["role"] != "admin":
+        raise AppError(403, "Bu amal faqat administrator uchun")
+
+
+async def read_json(request: Request):
+    length = int(request.headers.get("Content-Length", "0"))
+    if length <= 0:
+        raise AppError(400, "JSON ma’lumot yuborilmadi")
+    if length > 1_000_000:
+        raise AppError(413, "So‘rov hajmi juda katta")
+    try:
+        value = json.loads((await request.body()).decode("utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        raise AppError(400, "JSON formati noto‘g‘ri")
+    if not isinstance(value, (dict, list)):
+        raise AppError(422, "JSON obyekt yoki ro‘yxat bo‘lishi kerak")
+    return value
+
+
+def query_values(request: Request):
+    return {key: values[0] for key, values in parse_qs(request.url.query).items()}
+
+
+def login_rate_allowed(ip):
+    current = time.time()
+    with rate_lock:
+        attempts = [stamp for stamp in login_attempts.get(ip, []) if current - stamp < 300]
+        login_attempts[ip] = attempts
+        return len(attempts) < 10
+
+
+def record_login_failure(ip):
+    with rate_lock:
+        login_attempts.setdefault(ip, []).append(time.time())
+
+
+def reset_login_failures(ip):
+    with rate_lock:
+        login_attempts.pop(ip, None)
+
+
+@app.get("/api/health")
+def health():
+    with database.connect() as connection:
+        connection.execute("SELECT 1").fetchone()
+    return json_response(200, {"status": "ok", "database": "connected", "environment": APP_ENV})
+
+
+@app.get("/api/config")
+def config():
+    return json_response(200, {"environment": APP_ENV})
+
+
+@app.post("/api/auth/login")
+async def login(request: Request):
+    ip = client_ip(request)
+    if not login_rate_allowed(ip):
+        raise AppError(429, "Juda ko‘p urinish. 5 daqiqadan keyin qayta urinib ko‘ring")
+    data = await read_json(request)
+    user = database.user_by_email(data.get("email"))
+    if not user or not verify_password(str(data.get("password", "")), user["password_hash"]):
+        record_login_failure(ip)
+        raise AppError(401, "Email yoki parol noto‘g‘ri")
+    reset_login_failures(ip)
+    token, csrf = database.create_session(user["id"])
+    cookie = session_cookie(token, SESSION_TTL_SECONDS, SESSION_COOKIE_SECURE)
+    return json_response(200, {"user": database._account(user), "csrfToken": csrf}, {"Set-Cookie": cookie})
+
+
+@app.post("/api/integrations/sheets")
+async def sheets_webhook(request: Request):
+    if not WEBHOOK_SECRET:
+        raise AppError(503, "Sheets webhook sozlanmagan")
+    if not constant_time_equal(request.headers.get("X-Webhook-Secret"), WEBHOOK_SECRET):
+        raise AppError(401, "Webhook kaliti noto‘g‘ri")
+    payload = await read_json(request)
+    rows = payload if isinstance(payload, list) else payload.get("rows", [])
+    if not isinstance(rows, list) or not rows:
+        raise AppError(422, "rows ro‘yxati bo‘sh bo‘lmasligi kerak")
+    if len(rows) > 500:
+        raise AppError(422, "Bir so‘rovda eng ko‘pi 500 qator yuborish mumkin")
+    admin = database.user_by_email(ADMIN_EMAIL)
+    if not admin:
+        raise AppError(500, "Webhook administratori topilmadi")
+    return json_response(200, database.import_sheet_rows(rows, admin))
+
+
+@app.get("/api/auth/me")
+def auth_me(request: Request):
+    session = current_session(request)
+    return json_response(200, {"user": session["account"], "csrfToken": session["csrf"]})
+
+
+@app.post("/api/auth/change-password")
+async def change_password(request: Request):
+    session = current_session(request)
+    require_csrf(request, session)
+    data = await read_json(request)
+    database.change_password(session["user"], data.get("currentPassword"), data.get("newPassword"))
+    return json_response(200, {"ok": True}, {"Set-Cookie": clear_session_cookie(SESSION_COOKIE_SECURE)})
+
+
+@app.post("/api/auth/logout")
+def logout(request: Request):
+    session = current_session(request)
+    require_csrf(request, session)
+    database.delete_session(request.cookies.get("forever_session"))
+    return json_response(200, {"ok": True}, {"Set-Cookie": clear_session_cookie(SESSION_COOKIE_SECURE)})
+
+
+@app.get("/api/bootstrap")
+def bootstrap(request: Request):
+    session = current_session(request)
+    data = database.bootstrap(session["user"])
+    data.update({"user": session["account"], "csrfToken": session["csrf"]})
+    return json_response(200, data)
+
+
+@app.get("/api/leads")
+def list_leads(request: Request):
+    session = current_session(request)
+    return json_response(200, {"items": database.list_leads(session["user"], query_values(request))})
+
+
+@app.post("/api/leads")
+async def create_lead(request: Request):
+    session = current_session(request)
+    require_csrf(request, session)
+    return json_response(201, database.create_lead(session["user"], await read_json(request)))
+
+
+@app.get("/api/leads/{lead_id}")
+def get_lead(request: Request, lead_id: int):
+    session = current_session(request)
+    with database.connect() as connection:
+        return json_response(200, database._get_lead(connection, session["user"], lead_id))
+
+
+@app.put("/api/leads/{lead_id}")
+async def update_lead(request: Request, lead_id: int):
+    session = current_session(request)
+    require_csrf(request, session)
+    return json_response(200, database.update_lead(session["user"], lead_id, await read_json(request)))
+
+
+@app.delete("/api/leads/{lead_id}")
+def delete_lead(request: Request, lead_id: int):
+    session = current_session(request)
+    require_csrf(request, session)
+    require_admin(session)
+    database.delete_lead(session["user"], lead_id)
+    return json_response(200, {"ok": True})
+
+
+@app.get("/api/reminders")
+def reminders(request: Request):
+    session = current_session(request)
+    return json_response(200, {"items": database.due_reminders(session["user"])})
+
+
+@app.post("/api/reminders/{lead_id}/ack")
+def acknowledge_reminder(request: Request, lead_id: int):
+    session = current_session(request)
+    require_csrf(request, session)
+    database.acknowledge_reminder(session["user"], lead_id)
+    return json_response(200, {"ok": True})
+
+
+@app.post("/api/operators")
+async def create_operator(request: Request):
+    session = current_session(request)
+    require_csrf(request, session)
+    require_admin(session)
+    return json_response(201, database.create_operator(await read_json(request)))
+
+
+@app.put("/api/settings")
+async def update_settings(request: Request):
+    session = current_session(request)
+    require_csrf(request, session)
+    require_admin(session)
+    database.update_settings(await read_json(request))
+    return json_response(200, database.get_settings())
+
+
+@app.get("/api/reports")
+def report(request: Request):
+    session = current_session(request)
+    query = parse_qs(request.url.query)
+    data = database.report(session["user"], query.get("period", ["weekly"])[0], query.get("anchor", [None])[0])
+    return json_response(200, data)
+
+
+@app.post("/api/demo/purge")
+def purge_demo(request: Request):
+    session = current_session(request)
+    require_csrf(request, session)
+    require_admin(session)
+    database.purge_demo_leads(session["user"])
+    return json_response(200, {"ok": True})
+
+
+def report_csv(user, period, anchor=None):
+    report = database.report(user, period, anchor)
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(["Hisobot davri", report["label"]])
+    writer.writerow(["Xodim", "Leadlar", "Bajarilgan qo‘ng‘iroqlar", "Qiziqdi", "Sifatli lead", "Sifatsiz lead", "Shartnoma", "Konversiya %"])
+    for employee in report["employees"]:
+        writer.writerow([employee["name"], employee["total"], employee["calls"], employee["interested"], employee["qualified"], employee["unqualified"], employee["contracts"], employee["conversion"]])
+    writer.writerow([])
+    writer.writerow(["Jami", report["summary"]["total"], report["summary"]["calls"], report["summary"]["interested"], report["summary"]["qualified"], report["summary"]["unqualified"], report["summary"]["contracts"], report["summary"]["conversion"]])
+    return output.getvalue()
+
+
+def leads_csv(user, query):
+    items = database.list_leads(user, query)
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(["ID", "Ism-sharif", "Telefon", "Manba", "Xizmat", "Status", "Operator", "Izoh", "Yaratilgan sana"])
+    for lead in items:
+        writer.writerow([f"LD-{lead['id']}", lead["name"], lead["phone"], lead["source"], lead["service"], lead["stage"], lead["owner"], lead["note"], lead["createdAt"]])
+    return output.getvalue()
+
+
+@app.get("/api/export.csv")
+def export_csv(request: Request):
+    session = current_session(request)
+    query = parse_qs(request.url.query)
+    period = query.get("period", [None])[0]
+    if period:
+        content = report_csv(session["user"], period, query.get("anchor", [None])[0])
+        filename = f"forever-crm-{period}-report.csv"
+    else:
+        content = leads_csv(session["user"], query_values(request))
+        filename = "forever-crm-leads.csv"
+    return Response(
+        ("\ufeff" + content).encode("utf-8"),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"', "Cache-Control": "no-store"}
+    )
+
+
+def static_response(file_path):
+    content_type = mimetypes.guess_type(file_path.name)[0] or "application/octet-stream"
+    if content_type.startswith("text/") or content_type in {"application/javascript", "application/json"}:
+        content_type += "; charset=utf-8"
+    return FileResponse(file_path, media_type=content_type, headers={"Cache-Control": "no-cache"})
+
+
+@app.api_route("/", methods=["GET", "HEAD"])
+def index():
+    return static_response(Path(BASE_DIR, "index.html"))
+
+
+@app.api_route("/{file_name}", methods=["GET", "HEAD"])
+def static_file(file_name: str):
+    if file_name not in STATIC_FILES:
+        raise AppError(404, "Sahifa topilmadi")
+    file_path = Path(BASE_DIR, file_name).resolve()
+    if BASE_DIR not in file_path.parents or not file_path.is_file():
+        raise AppError(404, "Sahifa topilmadi")
+    return static_response(file_path)
