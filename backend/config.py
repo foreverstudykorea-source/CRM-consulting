@@ -19,4 +19,5 @@ SESSION_TTL_SECONDS = int(os.getenv("SESSION_TTL_SECONDS", 7 * 24 * 60 * 60))
 WEBHOOK_SECRET = os.getenv("WEBHOOK_SECRET", "")
 ADMIN_EMAIL = os.getenv("ADMIN_EMAIL", "admin@foreverstudy.uz").strip().lower()
 ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "")
+ADMIN_CREDENTIALS_VERSION = os.getenv("ADMIN_CREDENTIALS_VERSION", "").strip()
 MAX_BODY_BYTES = 1_000_000

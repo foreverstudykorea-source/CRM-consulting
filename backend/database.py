@@ -2,7 +2,7 @@ import json
 import sqlite3
 from datetime import datetime, timedelta, timezone
 
-from .config import ADMIN_EMAIL, ADMIN_PASSWORD, APP_TIMEZONE, DATABASE_PATH, DATABASE_URL, SESSION_TTL_SECONDS
+from .config import ADMIN_CREDENTIALS_VERSION, ADMIN_EMAIL, ADMIN_PASSWORD, APP_TIMEZONE, DATABASE_PATH, DATABASE_URL, SESSION_TTL_SECONDS
 from .security import hash_password, new_token, token_hash, utc_timestamp, verify_password
 
 STAGES = {"yangi", "kotarmadi", "band", "qiziqdi", "oylab-koradi", "meeting", "qayta-aloqa", "shartnoma", "shartnoma-qildi", "kuzga", "kerak-emas", "sifatsiz"}
@@ -194,6 +194,18 @@ class Database:
             for key, value in defaults.items():
                 statement = "INSERT INTO settings(key,value) VALUES (?,?) ON CONFLICT DO NOTHING" if self.postgres else "INSERT OR IGNORE INTO settings(key,value) VALUES (?,?)"
                 connection.execute(statement, (key, value))
+            if ADMIN_CREDENTIALS_VERSION:
+                stored_version = connection.execute("SELECT value FROM settings WHERE key = 'admin_credentials_version'").fetchone()
+                if not stored_version or stored_version["value"] != ADMIN_CREDENTIALS_VERSION:
+                    if len(ADMIN_PASSWORD) < 10:
+                        raise RuntimeError("Administrator paroli kamida 10 belgidan iborat bo‘lishi kerak")
+                    admin = connection.execute("SELECT id FROM users WHERE role = 'admin' ORDER BY id LIMIT 1").fetchone()
+                    if admin:
+                        connection.execute("UPDATE users SET email = ?, password_hash = ? WHERE id = ?", (ADMIN_EMAIL, hash_password(ADMIN_PASSWORD), admin["id"]))
+                        connection.execute("DELETE FROM sessions WHERE user_id = ?", (admin["id"],))
+                    else:
+                        self._insert_user(connection, "Abu Abdurrohman", ADMIN_EMAIL, ADMIN_PASSWORD, "admin", "Asosiy administrator", "+998994700888", "avatar-navy")
+                    connection.execute("INSERT INTO settings(key,value) VALUES ('admin_credentials_version',?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", (ADMIN_CREDENTIALS_VERSION,))
             connection.execute("DELETE FROM sessions WHERE expires_at < ?", (utc_timestamp(),))
 
     def _insert_user(self, connection, name, email, password, role, job_title, phone, color):
