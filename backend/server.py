@@ -20,8 +20,12 @@ class CRMHandler(BaseHTTPRequestHandler):
     login_attempts = {}
     rate_lock = threading.Lock()
 
+    def client_ip(self):
+        forwarded = self.headers.get("X-Forwarded-For", "").split(",")[0].strip()
+        return forwarded or (self.client_address[0] if self.client_address else "unknown")
+
     def log_message(self, format, *args):
-        print(f"[{self.log_date_time_string()}] {self.client_address[0]} {format % args}")
+        print(f"[{self.log_date_time_string()}] {self.client_ip()} {format % args}")
 
     def security_headers(self):
         return {
@@ -187,7 +191,7 @@ class CRMHandler(BaseHTTPRequestHandler):
             self.send_json(500, {"error": "Serverda kutilmagan xato yuz berdi"})
 
     def login(self):
-        ip = self.client_address[0]
+        ip = self.client_ip()
         if not self.login_rate_allowed(ip):
             raise AppError(429, "Juda ko‘p urinish. 5 daqiqadan keyin qayta urinib ko‘ring")
         data = self.read_json()
