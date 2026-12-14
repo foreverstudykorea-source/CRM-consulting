@@ -851,3 +851,10 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .lead-card-footer .lead-time { margin-top: 3px; font-size: 7px; }
 .lead-note-preview { max-height: 100px; padding: 10px; overflow: auto; border: 1px solid #e3eaf1; border-radius: 7px; color: #63758b; background: #f8fafc; font-size: 10px; line-height: 1.6; white-space: pre-wrap; }
 .modal-footer .btn-back { margin-right: auto; }
+
+.stat-card { min-height: 0; padding: 10px 12px 8px; }
+.stat-card::after { display: none; }
+.stat-number { margin-top: 4px; }
+.stat-caption { margin-top: 2px; }
+.intent-tabs { margin: 12px 0; }
+.pipeline-section { margin-top: 12px; }
