@@ -71,6 +71,7 @@ let draggedLeadId = null;
 let suppressLeadCardClick = false;
 let pendingFollowup = null;
 let activeReminderId = null;
+let viewHistory = [];
 const mainContent = document.getElementById("main-content");
 const modalRoot = document.getElementById("modal-root");
 const authRoot = document.getElementById("auth-root");
@@ -147,7 +148,8 @@ function sourceRows(items) {
   }).join("");
 }
 function pageHead(title, accent, subtitle, actions = "") {
-  return `<div class="page-head"><div class="page-title-wrap"><h1>${title}${accent ? ` <span>${accent}</span>` : ""}</h1><p>${subtitle}</p></div><div class="page-actions">${actions}</div></div>`;
+  const backButton = state.view === "dashboard" ? "" : `<button class="btn btn-secondary" data-go-back>${icon("chevron-left")} Orqaga</button>`;
+  return `<div class="page-head"><div class="page-title-wrap"><h1>${title}${accent ? ` <span>${accent}</span>` : ""}</h1><p>${subtitle}</p></div><div class="page-actions">${backButton}${actions}</div></div>`;
 }
 function dateButton() { return `<button class="date-button" data-open-date>${icon("calendar")}<span>${dateRangeLabel()}</span>${icon("chevron-down")}</button>`; }
 function newLeadButton() { return `<button class="btn btn-primary" data-open-lead>${icon("plus")} Yangi lead</button>`; }
@@ -362,14 +364,20 @@ function render(preserveScroll = false) {
   setTimeout(checkReminders, 600);
   if (!preserveScroll) window.scrollTo({ top: 0, behavior: "instant" });
 }
-function setView(view) {
+function setView(view, recordHistory = true) {
   if (!canAccessView(view)) { denyAccess("Bu bo‘lim faqat administrator uchun"); return; }
+  if (recordHistory && state.view !== view) viewHistory.push(state.view);
+  if (viewHistory.length > 20) viewHistory.shift();
   state.view = view;
   closeSearch();
   document.getElementById("notification-panel").classList.remove("open");
   document.getElementById("sidebar").classList.remove("open");
   document.getElementById("sidebar-overlay").classList.remove("open");
   render();
+}
+function goBackView() {
+  const previousView = viewHistory.pop() || "dashboard";
+  setView(previousView, false);
 }
 function showToast(message, type = "success") {
   const toast = document.createElement("div");
@@ -400,6 +408,7 @@ function showLogin() {
 }
 async function finishLogin(result) {
   await reloadData();
+  viewHistory = [];
   state.view = "dashboard"; state.leadSearch = ""; state.leadStage = "all"; state.leadSource = "all"; state.leadPage = 1;
   closeModal(); render(); showToast(`${result.user.name} ish maydoni ochildi`);
 }
@@ -557,6 +566,7 @@ async function handleClick(event) {
   if (target.closest("[data-bootstrap-retry]")) { await bootstrapApp(); return; }
   if (target.closest("#profile-button")) { openAccountModal(); return; }
   if (target.closest("[data-logout]")) { await logout(); return; }
+  if (target.closest("[data-go-back]")) { goBackView(); return; }
   const view = target.closest("[data-view]");
   if (view) { setView(view.dataset.view); return; }
   if (target.closest("#mobile-menu")) { document.getElementById("sidebar").classList.add("open"); document.getElementById("sidebar-overlay").classList.add("open"); return; }
