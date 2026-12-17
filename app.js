@@ -153,8 +153,20 @@ function pageHead(title, accent, subtitle, actions = "") {
 }
 function dateButton() { return `<button class="date-button" data-open-date>${icon("calendar")}<span>${dateRangeLabel()}</span>${icon("chevron-down")}</button>`; }
 function newLeadButton() { return `<button class="btn btn-primary" data-open-lead>${icon("plus")} Yangi lead</button>`; }
-function statCard(title, value, trend, caption, iconName, tone) {
-  return `<article class="stat-card ${tone}"><div class="stat-title">${icon(iconName)}<span>${title}</span></div><div class="stat-number">${formatNumber(value)}<span class="stat-trend">${icon("trend")} ${trend}</span></div><div class="stat-caption">${caption}</div></article>`;
+function statCard(title, value, trend, caption, iconName, tone, filter) {
+  return `<article class="stat-card ${tone}" data-stat-filter="${filter}" role="button" tabindex="0" aria-label="${title} bo‘yicha leadlarni ko‘rish"><div class="stat-title">${icon(iconName)}<span>${title}</span></div><div class="stat-number">${formatNumber(value)}<span class="stat-trend">${icon("trend")} ${trend}</span></div><div class="stat-caption">${caption}</div></article>`;
+}
+function openStatLeads(filter) {
+  const today = localISO(new Date());
+  const baseItems = filter === "today" ? scopedLeads() : dateFilteredLeads();
+  const titles = { all: "Jami leadlar", today: "Bugungi leadlar", qiziqdi: "Qiziqdi", shartnoma: "Shartnoma qilmoqchi", "shartnoma-qildi": "Shartnoma qildi" };
+  const items = baseItems.filter(lead => {
+    if (filter === "today") return localISO(new Date(lead.createdAt)) === today;
+    if (["qiziqdi", "shartnoma", "shartnoma-qildi"].includes(filter)) return lead.stage === filter;
+    return true;
+  }).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+  const content = items.length ? `<div class="stat-lead-list">${items.map(lead => `<button type="button" class="stat-lead-row" data-lead-detail="${lead.id}"><div class="stat-lead-main">${avatar(lead.name, lead.color, "avatar-sm")}<div><strong>${escapeHtml(lead.name)}</strong><small>${escapeHtml(lead.phone)} · ${escapeHtml(lead.service)}</small></div></div><div class="stat-lead-meta">${statusPill(lead.stage)}<small>${escapeHtml(lead.owner)} · ${escapeHtml(lead.source)} · ${formatDate(lead.createdAt, true)}</small></div></button>`).join("")}</div>` : `<div class="empty-state">${icon("list")}<strong>Bu bo‘limda leadlar yo‘q</strong></div>`;
+  openModal(`${modalHeader(titles[filter] || titles.all, `${items.length} ta lead`)}<div class="modal-body">${content}</div><div class="modal-footer"><button class="btn btn-secondary" data-close-modal>Yopish</button></div>`, true);
 }
 function leadCard(lead) {
   const options = Object.entries(stageLabels).map(([key, label]) => `<option class="status-${key}" value="${key}" ${lead.stage === key ? "selected" : ""}>${label}</option>`).join("");
@@ -209,11 +221,11 @@ function renderDashboard() {
   const dashboardSubtitle = Auth.isAdmin() ? "Barcha xodimlar va leadlarni boshqarish tizimi" : `${Auth.getUser().name} — mening leadlarim va qayta aloqalarim`;
   mainContent.innerHTML = `${pageHead("Forever", "CRM", dashboardSubtitle, `${dateButton()}${newLeadButton()}`)}
     <div class="dashboard-summary"><div class="stats-grid">
-      ${statCard("Jami leadlar", items.length, "+12%", "O‘tgan davrga nisbatan", "users", "stat-blue")}
-      ${statCard("Bugungi leadlar", todayLeads.length, "+16%", `Kecha: ${scopedLeads().filter(lead => localISO(new Date(lead.createdAt)) === localISO(daysFromNow(-1))).length}`, "calendar", "stat-sky")}
-      ${statCard("Qiziqdi", interested, "+24%", `Umumiydan ${(interested / Math.max(1, items.length) * 100).toFixed(1)}%`, "fire", "stat-red")}
-      ${statCard("Shartnoma qilmoqchi", contracts, "+18%", `Umumiydan ${(contracts / Math.max(1, items.length) * 100).toFixed(1)}%`, "file", "stat-amber")}
-      ${statCard("Shartnoma qildi", contracted, "+20%", `Umumiydan ${(contracted / Math.max(1, items.length) * 100).toFixed(1)}%`, "check-circle", "stat-green")}
+      ${statCard("Jami leadlar", items.length, "+12%", "O‘tgan davrga nisbatan", "users", "stat-blue", "all")}
+      ${statCard("Bugungi leadlar", todayLeads.length, "+16%", `Kecha: ${scopedLeads().filter(lead => localISO(new Date(lead.createdAt)) === localISO(daysFromNow(-1))).length}`, "calendar", "stat-sky", "today")}
+      ${statCard("Qiziqdi", interested, "+24%", `Umumiydan ${(interested / Math.max(1, items.length) * 100).toFixed(1)}%`, "fire", "stat-red", "qiziqdi")}
+      ${statCard("Shartnoma qilmoqchi", contracts, "+18%", `Umumiydan ${(contracts / Math.max(1, items.length) * 100).toFixed(1)}%`, "file", "stat-amber", "shartnoma")}
+      ${statCard("Shartnoma qildi", contracted, "+20%", `Umumiydan ${(contracted / Math.max(1, items.length) * 100).toFixed(1)}%`, "check-circle", "stat-green", "shartnoma-qildi")}
     </div><section class="lead-source-card"><h3 class="card-title">${icon("chart")} Lead manbasi</h3><div class="source-list">${sourceRows(items)}</div></section></div>
     ${intentTabs(items)}<section class="pipeline-section"><div class="pipeline-toolbar"><h2 class="pipeline-title">${icon("funnel")} Sotuv pipeline <span>(${intentInfo(state.intentFilter).label})</span></h2>${modeSwitch()}</div>${state.pipelineMode === "kanban" ? pipelineBoard(intentItems) : dashboardList(intentItems)}</section>
     <div class="dashboard-bottom">${conversionPanel(intentItems)}<section class="panel"><div class="panel-head"><h3 class="card-title">${icon("list")} So‘nggi leadlar</h3><button class="panel-link" data-view="leads">Barchasini ko‘rish ${icon("arrow-right")}</button></div>${recentTable(items)}</section><section class="panel callback-panel"><div class="panel-head"><h3 class="card-title">${icon("calendar")} Bugungi qayta aloqa <span class="count-pill">${callbacks.filter(lead => !lead.callback.done).length}</span></h3><button class="panel-link" data-view="callbacks">Barchasi</button></div><div class="callback-list">${callbacks.length ? callbacks.slice(0, 4).map(lead => callbackRow(lead, true)).join("") : `<div class="empty-state">${icon("phone")}<strong>Bugungi qayta aloqa yo‘q</strong></div>`}</div></section></div>`;
@@ -566,6 +578,8 @@ async function handleClick(event) {
   if (target.closest("[data-bootstrap-retry]")) { await bootstrapApp(); return; }
   if (target.closest("#profile-button")) { openAccountModal(); return; }
   if (target.closest("[data-logout]")) { await logout(); return; }
+  const statFilter = target.closest("[data-stat-filter]");
+  if (statFilter) { openStatLeads(statFilter.dataset.statFilter); return; }
   if (target.closest("[data-go-back]")) { goBackView(); return; }
   const view = target.closest("[data-view]");
   if (view) { setView(view.dataset.view); return; }
@@ -759,6 +773,7 @@ document.addEventListener("drop", async event => {
 document.addEventListener("dragend", () => { draggedLeadId = null; document.querySelectorAll(".dragging, .drag-over").forEach(item => item.classList.remove("dragging", "drag-over")); setTimeout(() => { suppressLeadCardClick = false; }, 0); });
 document.addEventListener("keydown", event => {
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") { event.preventDefault(); document.getElementById("global-search").focus(); }
+  if (["Enter", " "].includes(event.key) && event.target.matches("[data-stat-filter]")) { event.preventDefault(); openStatLeads(event.target.dataset.statFilter); return; }
   if (["Enter", " "].includes(event.key) && event.target.matches("[data-lead-card]")) { event.preventDefault(); openLeadDetail(event.target.dataset.leadCard); return; }
   if (event.key === "Escape") { closeModal(); closeSearch(); document.getElementById("notification-panel").classList.remove("open"); }
 });
