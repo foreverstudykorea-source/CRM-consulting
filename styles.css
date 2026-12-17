@@ -927,3 +927,17 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   .stat-lead-row { align-items: flex-start; flex-direction: column; }
   .stat-lead-meta { margin-left: 39px; text-align: left; }
 }
+
+.intent-tab { min-height: 45px; padding: 7px 9px; gap: 7px; border-radius: 8px; }
+.intent-tab-visual { width: 24px; height: 24px; border-radius: 6px; }
+.intent-tab-visual .flag-icon { width: 20px; height: 14px; }
+.intent-tab-visual .icon { width: 16px; height: 16px; }
+.intent-tab strong { font-size: 9px; }
+.intent-tab small { display: none; }
+.intent-tab b { min-width: 20px; padding: 2px 4px; font-size: 8px; }
+@media (min-width: 701px) {
+  .intent-tabs { width: 50%; gap: 8px; }
+}
+@media (max-width: 700px) {
+  .intent-tabs { width: 100%; }
+}
