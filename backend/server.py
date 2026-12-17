@@ -8,7 +8,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
-from .config import ADMIN_EMAIL, APP_ENV, BASE_DIR, SESSION_COOKIE_SECURE, SESSION_TTL_SECONDS, WEBHOOK_SECRET
+from .config import APP_ENV, BASE_DIR, SESSION_COOKIE_SECURE, SESSION_TTL_SECONDS, WEBHOOK_SECRET
 from .database import AppError, Database
 from .security import clear_session_cookie, constant_time_equal, parse_cookies, session_cookie, verify_password
 
@@ -204,19 +204,20 @@ class CRMHandler(BaseHTTPRequestHandler):
         return self.send_json(200, {"user": self.database._account(user), "csrfToken": csrf}, {"Set-Cookie": session_cookie(token, SESSION_TTL_SECONDS, SESSION_COOKIE_SECURE)})
 
     def sheets_webhook(self):
-        if not WEBHOOK_SECRET:
-            raise AppError(503, "Sheets webhook sozlanmagan")
-        if not constant_time_equal(self.headers.get("X-Webhook-Secret"), WEBHOOK_SECRET):
-            raise AppError(401, "Webhook kaliti noto‘g‘ri")
+        admin = self.database.primary_admin()
+        if not admin:
+            raise AppError(500, "Webhook administratori topilmadi")
+        if WEBHOOK_SECRET:
+            if not constant_time_equal(self.headers.get("X-Webhook-Secret"), WEBHOOK_SECRET):
+                raise AppError(401, "Webhook kaliti noto‘g‘ri")
+        elif not constant_time_equal(self.headers.get("X-Admin-Email"), admin["email"]) or not verify_password(self.headers.get("X-Admin-Password"), admin["password_hash"]):
+            raise AppError(401, "Webhook administrator login ma’lumotlari noto‘g‘ri")
         payload = self.read_json()
         rows = payload if isinstance(payload, list) else payload.get("rows", [])
         if not isinstance(rows, list) or not rows:
             raise AppError(422, "rows ro‘yxati bo‘sh bo‘lmasligi kerak")
         if len(rows) > 500:
             raise AppError(422, "Bir so‘rovda eng ko‘pi 500 qator yuborish mumkin")
-        admin = self.database.user_by_email(ADMIN_EMAIL) or self.database.primary_admin()
-        if not admin:
-            raise AppError(500, "Webhook administratori topilmadi")
         return self.send_json(200, self.database.import_sheet_rows(rows, admin))
 
     def export_report_csv(self, user, period, anchor=None):

@@ -7,7 +7,6 @@ const FOREVER_HEADERS = {
   qiziqish_darajasi: "interest", status: "stage", keyingi_aloqa_sanasi_va_vaqti: "callback_text"
 };
 
-
 function foreverCrmStage(value) {
   const stage = String(value || "").trim().toLowerCase();
   if (stage === "shartnoma qildi") return "shartnoma-qildi";
@@ -34,11 +33,36 @@ function foreverCrmNote(raw) {
   ].filter(([label, value]) => String(value || "").trim()).map(([label, value]) => `${label}: ${String(value).trim()}`).join("\n");
 }
 
+function foreverCrmHeader(value) {
+  return String(value || "").trim().toLowerCase().replace(/[‘’' ]/g, "_");
+}
+
+function foreverCrmSheet(properties) {
+  const sheetId = properties.getProperty("SHEET_ID") || SpreadsheetApp.getActive().getId();
+  const sheetName = properties.getProperty("SHEET_NAME") || "";
+  const spreadsheet = SpreadsheetApp.openById(sheetId);
+  return { sheetId, sheet: sheetName ? spreadsheet.getSheetByName(sheetName) : spreadsheet.getSheets()[0] };
+}
+
+function foreverCrmHeaderRow(values) {
+  let result = { index: 0, headers: [], score: 0 };
+  for (let index = 0; index < Math.min(values.length, 20); index++) {
+    const headers = values[index].map(foreverCrmHeader);
+    const score = headers.filter(header => FOREVER_HEADERS[header]).length;
+    if (score > result.score) result = { index, headers, score };
+  }
+  return result;
+}
+
 function setupForeverCrmSync() {
   const properties = PropertiesService.getScriptProperties();
-  if (!properties.getProperty("CRM_WEBHOOK_URL") || !properties.getProperty("CRM_WEBHOOK_SECRET")) {
-    throw new Error("CRM_WEBHOOK_URL va CRM_WEBHOOK_SECRET Script Properties’ga kiriting");
+  if (!properties.getProperty("CRM_WEBHOOK_URL")) throw new Error("CRM_WEBHOOK_URL Script Properties’ga kiriting");
+  if (!properties.getProperty("CRM_WEBHOOK_SECRET") && (!properties.getProperty("ADMIN_EMAIL") || !properties.getProperty("ADMIN_PASSWORD"))) {
+    throw new Error("CRM_WEBHOOK_SECRET yoki ADMIN_EMAIL va ADMIN_PASSWORD kiriting");
   }
+  const { sheet } = foreverCrmSheet(properties);
+  if (!sheet) throw new Error("Google Sheet tab’i topilmadi");
+  if (!properties.getProperty("LAST_PROCESSED_ROW")) properties.setProperty("LAST_PROCESSED_ROW", String(sheet.getLastRow() + 1));
   const triggers = ScriptApp.getProjectTriggers();
   if (!triggers.some(trigger => trigger.getHandlerFunction() === "syncForeverCrmLeads")) {
     ScriptApp.newTrigger("syncForeverCrmLeads").timeBased().everyMinutes(1).create();
@@ -50,19 +74,17 @@ function syncForeverCrmLeads() {
   if (!lock.tryLock(5000)) return;
   try {
     const properties = PropertiesService.getScriptProperties();
-    const sheetId = properties.getProperty("SHEET_ID") || SpreadsheetApp.getActive().getId();
-    const sheetName = properties.getProperty("SHEET_NAME") || "Leads";
-    const sheet = SpreadsheetApp.openById(sheetId).getSheetByName(sheetName);
-    if (!sheet) throw new Error(`Sheet topilmadi: ${sheetName}`);
+    const { sheetId, sheet } = foreverCrmSheet(properties);
+    if (!sheet) throw new Error("Google Sheet tab’i topilmadi");
     const values = sheet.getDataRange().getValues();
-    if (values.length < 2) return;
-    const headers = values[0].map(value => String(value).trim().toLowerCase().replace(/[‘’' ]/g, "_"));
-    const firstNewRow = Number(properties.getProperty("LAST_PROCESSED_ROW") || 2);
+    const headerRow = foreverCrmHeaderRow(values);
+    if (!headerRow.score) throw new Error("Sheet sarlavha qatori topilmadi");
+    const firstNewRow = Math.max(Number(properties.getProperty("LAST_PROCESSED_ROW") || headerRow.index + 2), headerRow.index + 2);
     const rows = [];
     let lastRow = firstNewRow - 1;
-    for (let index = Math.max(1, firstNewRow - 1); index < values.length && rows.length < 100; index++) {
+    for (let index = Math.max(headerRow.index + 1, firstNewRow - 1); index < values.length && rows.length < 100; index++) {
       const raw = {};
-      headers.forEach((header, column) => { if (FOREVER_HEADERS[header]) raw[FOREVER_HEADERS[header]] = values[index][column]; });
+      headerRow.headers.forEach((header, column) => { if (FOREVER_HEADERS[header]) raw[FOREVER_HEADERS[header]] = values[index][column]; });
       if (!raw.name && !raw.phone) continue;
       rows.push({
         external_id: String(raw.external_id || `${sheetId}_${index + 1}`),
@@ -78,14 +100,19 @@ function syncForeverCrmLeads() {
       lastRow = index + 1;
     }
     if (!rows.length) {
-      properties.setProperty("LAST_PROCESSED_ROW", String(values.length));
+      properties.setProperty("LAST_PROCESSED_ROW", String(Math.max(firstNewRow, values.length + 1)));
       return;
     }
     const response = UrlFetchApp.fetch(properties.getProperty("CRM_WEBHOOK_URL"), {
       method: "post",
       contentType: "application/json",
       payload: JSON.stringify({ rows }),
-      headers: { "X-Webhook-Secret": properties.getProperty("CRM_WEBHOOK_SECRET") },
+      headers: properties.getProperty("CRM_WEBHOOK_SECRET") ? {
+        "X-Webhook-Secret": properties.getProperty("CRM_WEBHOOK_SECRET")
+      } : {
+        "X-Admin-Email": properties.getProperty("ADMIN_EMAIL"),
+        "X-Admin-Password": properties.getProperty("ADMIN_PASSWORD")
+      },
       muteHttpExceptions: true
     });
     const result = JSON.parse(response.getContentText());

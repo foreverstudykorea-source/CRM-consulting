@@ -11,7 +11,7 @@ from urllib.parse import parse_qs
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 
-from .config import ADMIN_EMAIL, APP_ENV, BASE_DIR, SESSION_COOKIE_SECURE, SESSION_TTL_SECONDS, WEBHOOK_SECRET
+from .config import APP_ENV, BASE_DIR, SESSION_COOKIE_SECURE, SESSION_TTL_SECONDS, WEBHOOK_SECRET
 from .database import AppError, Database
 from .security import clear_session_cookie, constant_time_equal, session_cookie, verify_password
 
@@ -159,19 +159,20 @@ async def login(request: Request):
 
 @app.post("/api/integrations/sheets")
 async def sheets_webhook(request: Request):
-    if not WEBHOOK_SECRET:
-        raise AppError(503, "Sheets webhook sozlanmagan")
-    if not constant_time_equal(request.headers.get("X-Webhook-Secret"), WEBHOOK_SECRET):
-        raise AppError(401, "Webhook kaliti noto‘g‘ri")
+    admin = database.primary_admin()
+    if not admin:
+        raise AppError(500, "Webhook administratori topilmadi")
+    if WEBHOOK_SECRET:
+        if not constant_time_equal(request.headers.get("X-Webhook-Secret"), WEBHOOK_SECRET):
+            raise AppError(401, "Webhook kaliti noto‘g‘ri")
+    elif not constant_time_equal(request.headers.get("X-Admin-Email"), admin["email"]) or not verify_password(request.headers.get("X-Admin-Password"), admin["password_hash"]):
+        raise AppError(401, "Webhook administrator login ma’lumotlari noto‘g‘ri")
     payload = await read_json(request)
     rows = payload if isinstance(payload, list) else payload.get("rows", [])
     if not isinstance(rows, list) or not rows:
         raise AppError(422, "rows ro‘yxati bo‘sh bo‘lmasligi kerak")
     if len(rows) > 500:
         raise AppError(422, "Bir so‘rovda eng ko‘pi 500 qator yuborish mumkin")
-    admin = database.user_by_email(ADMIN_EMAIL) or database.primary_admin()
-    if not admin:
-        raise AppError(500, "Webhook administratori topilmadi")
     return json_response(200, database.import_sheet_rows(rows, admin))
 
 
