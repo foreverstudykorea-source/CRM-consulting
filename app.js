@@ -775,10 +775,11 @@ async function bootstrapApp() {
   try {
     await API.loadConfig();
     await API.me();
-    await reloadData();
-    render();
+    await API.logout();
+    Auth.clearSession(); leads = []; operators = [];
+    showLogin();
   } catch (error) {
-    if (error.status === 401) { Auth.clearSession(); showLogin(); return; }
+    if (error.status === 401) { Auth.clearSession(); leads = []; operators = []; showLogin(); return; }
     mainContent.innerHTML = `<div class="panel empty-state"><strong>Server bilan aloqa yo‘q</strong><p>${escapeHtml(error.message || "Backend ishga tushirilmagan")}</p><button class="btn btn-primary" style="margin-top:15px" data-bootstrap-retry>Qayta urinib ko‘rish</button></div>`;
   }
 }
