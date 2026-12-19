@@ -954,3 +954,19 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   .pipeline-column { min-height: 320px; }
   .full-pipeline .pipeline-column { min-height: 340px; }
 }
+
+.dashboard-summary { grid-template-columns: 1fr; gap: 9px; }
+.stats-grid { gap: 7px; }
+.stat-card { min-height: 0; padding: 8px 10px 6px; }
+.stat-number { margin-top: 2px; }
+.stat-caption { margin-top: 1px; }
+.lead-source-card { padding: 10px 14px; }
+.lead-source-card .source-list { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 12px; margin-top: 8px; }
+.source-progress { grid-column: 2 / 4; width: 100%; }
+.pipeline-column { min-height: 520px; }
+.full-pipeline .pipeline-column { min-height: 540px; }
+@media (max-width: 700px) {
+  .lead-source-card .source-list { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; }
+  .pipeline-column { min-height: 360px; }
+  .full-pipeline .pipeline-column { min-height: 380px; }
+}
