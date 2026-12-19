@@ -818,8 +818,12 @@ document.addEventListener("keydown", event => {
 document.getElementById("global-search").addEventListener("focus", event => { if (event.target.value) globalSearch(event.target.value); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkReminders(); });
 setInterval(checkReminders, 30000);
+function isUserEditing() {
+  const active = document.activeElement;
+  return Boolean(draggedLeadId || pendingFollowup || pendingAdminUnlockLeadId || (active && ["INPUT", "TEXTAREA", "SELECT"].includes(active.tagName)));
+}
 setInterval(async () => {
-  if (!Auth.getUser() || document.hidden || modalRoot.innerHTML) return;
+  if (!Auth.getUser() || document.hidden || modalRoot.innerHTML || isUserEditing()) return;
   try { await reloadData(); render(true); } catch (error) { console.error("Ma’lumotlarni yangilashda xato", error); }
 }, 20000);
 window.addEventListener("unhandledrejection", event => { event.preventDefault(); handleAsyncError(event.reason); });
