@@ -947,3 +947,10 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 @media (max-width: 700px) {
   .page-head { min-height: 0; margin-bottom: 10px; gap: 10px; }
 }
+
+.pipeline-column { min-height: 400px; }
+.full-pipeline .pipeline-column { min-height: 420px; }
+@media (max-width: 700px) {
+  .pipeline-column { min-height: 320px; }
+  .full-pipeline .pipeline-column { min-height: 340px; }
+}
