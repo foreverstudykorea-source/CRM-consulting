@@ -145,7 +145,7 @@ function sourceRows(items) {
 }
 function pageHead(title, accent, subtitle, actions = "") {
   const backButton = state.view === "dashboard" ? "" : `<button class="btn btn-secondary" data-go-back>${icon("chevron-left")} Orqaga</button>`;
-  return `<div class="page-head"><div class="page-title-wrap"><h1>${title}${accent ? ` <span>${accent}</span>` : ""}</h1><p>${subtitle}</p></div><div class="page-actions">${backButton}${actions}</div></div>`;
+  return `<div class="page-head"><div class="page-title-wrap"><h1>${title}${accent ? ` <span>${accent}</span>` : ""}</h1>${subtitle ? `<p>${subtitle}</p>` : ""}</div><div class="page-actions">${backButton}${actions}</div></div>`;
 }
 function dateButton() { return `<button class="date-button" data-open-date>${icon("calendar")}<span>${dateRangeLabel()}</span>${icon("chevron-down")}</button>`; }
 function newLeadButton() { return `<button class="btn btn-primary" data-open-lead>${icon("plus")} Yangi lead</button>`; }
@@ -214,16 +214,15 @@ function renderDashboard() {
   const contracts = intentItems.filter(lead => lead.stage === "shartnoma").length;
   const contracted = intentItems.filter(lead => lead.stage === "shartnoma-qildi").length;
   const callbacks = intentFilteredLeads(todayCallbacks());
-  const dashboardSubtitle = Auth.isAdmin() ? "Barcha xodimlar va leadlarni boshqarish tizimi" : `${Auth.getUser().name} — mening leadlarim va qayta aloqalarim`;
-  mainContent.innerHTML = `${pageHead("Forever", "CRM", dashboardSubtitle, `${dateButton()}${newLeadButton()}`)}
-    <div class="dashboard-summary"><div class="stats-grid">
+  mainContent.innerHTML = `${pageHead("Forever", "CRM", "", `${dateButton()}${newLeadButton()}`)}
+    ${intentTabs(items)}<div class="dashboard-summary"><div class="stats-grid">
       ${statCard("Jami leadlar", intentItems.length, "+12%", "O‘tgan davrga nisbatan", "users", "stat-blue", "all")}
       ${statCard("Bugungi leadlar", todayLeads.length, "+16%", `Kecha: ${intentFilteredLeads(scopedLeads()).filter(lead => localISO(new Date(lead.createdAt)) === localISO(daysFromNow(-1))).length}`, "calendar", "stat-sky", "today")}
       ${statCard("Qiziqdi", interested, "+24%", `Umumiydan ${(interested / Math.max(1, intentItems.length) * 100).toFixed(1)}%`, "fire", "stat-red", "qiziqdi")}
       ${statCard("Shartnoma qilmoqchi", contracts, "+18%", `Umumiydan ${(contracts / Math.max(1, intentItems.length) * 100).toFixed(1)}%`, "file", "stat-amber", "shartnoma")}
       ${statCard("Shartnoma qildi", contracted, "+20%", `Umumiydan ${(contracted / Math.max(1, intentItems.length) * 100).toFixed(1)}%`, "check-circle", "stat-green", "shartnoma-qildi")}
     </div><section class="lead-source-card"><h3 class="card-title">${icon("chart")} Lead manbasi</h3><div class="source-list">${sourceRows(intentItems)}</div></section></div>
-    ${intentTabs(items)}<section class="pipeline-section"><div class="pipeline-toolbar"><h2 class="pipeline-title">${icon("funnel")} Sotuv pipeline <span>(${intentInfo(state.intentFilter).label})</span></h2>${modeSwitch()}</div>${state.pipelineMode === "kanban" ? pipelineBoard(intentItems) : dashboardList(intentItems)}</section>
+    <section class="pipeline-section"><div class="pipeline-toolbar"><h2 class="pipeline-title">${icon("funnel")} Sotuv pipeline <span>(${intentInfo(state.intentFilter).label})</span></h2>${modeSwitch()}</div>${state.pipelineMode === "kanban" ? pipelineBoard(intentItems) : dashboardList(intentItems)}</section>
     <div class="dashboard-bottom">${conversionPanel(intentItems)}<section class="panel"><div class="panel-head"><h3 class="card-title">${icon("list")} So‘nggi leadlar</h3><button class="panel-link" data-view="leads">Barchasini ko‘rish ${icon("arrow-right")}</button></div>${recentTable(intentItems)}</section><section class="panel callback-panel"><div class="panel-head"><h3 class="card-title">${icon("calendar")} Bugungi qayta aloqa <span class="count-pill">${callbacks.filter(lead => !lead.callback.done).length}</span></h3><button class="panel-link" data-view="callbacks">Barchasi</button></div><div class="callback-list">${callbacks.length ? callbacks.slice(0, 4).map(lead => callbackRow(lead, true)).join("") : `<div class="empty-state">${icon("phone")}<strong>Bugungi qayta aloqa yo‘q</strong></div>`}</div></section></div>`;
 }
 function filteredLeads() {

@@ -941,3 +941,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 @media (max-width: 700px) {
   .intent-tabs { width: 100%; }
 }
+
+.page-head { min-height: 42px; margin-bottom: 8px; }
+.intent-tabs { margin: 8px 0 10px; }
+@media (max-width: 700px) {
+  .page-head { min-height: 0; margin-bottom: 10px; gap: 10px; }
+}
