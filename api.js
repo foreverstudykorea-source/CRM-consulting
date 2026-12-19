@@ -30,6 +30,7 @@
     return data;
   }
   async function me() { const data = await request("/api/auth/me"); setSession(data); return data; }
+  async function verifyAdmin(email, password) { return request("/api/auth/verify-admin", { method: "POST", body: { email, password } }); }
   async function logout() {
     try { await request("/api/auth/logout", { method: "POST", body: {} }); }
     finally { user = null; csrfToken = null; }
@@ -45,7 +46,7 @@
   }
 
   window.ForeverAPI = {
-    request, setSession, loadConfig, login, me, logout, bootstrap, exportCSV,
+    request, setSession, loadConfig, login, me, verifyAdmin, logout, bootstrap, exportCSV,
     get user() { return user; },
     get leads() { return request("/api/leads"); },
     createLead: data => request("/api/leads", { method: "POST", body: data }),

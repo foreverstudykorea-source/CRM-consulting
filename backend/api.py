@@ -158,6 +158,23 @@ async def login(request: Request):
     return json_response(200, {"user": database._account(user), "csrfToken": csrf}, {"Set-Cookie": cookie})
 
 
+@app.post("/api/auth/verify-admin")
+async def verify_admin_access(request: Request):
+    session = current_session(request)
+    if session["user"]["role"] == "admin":
+        return json_response(200, {"ok": True})
+    ip = client_ip(request)
+    if not login_rate_allowed(ip):
+        raise AppError(429, "Juda ko‘p urinish. 5 daqiqadan keyin qayta urinib ko‘ring")
+    data = await read_json(request)
+    admin = database.primary_admin()
+    if not admin or not constant_time_equal(data.get("email"), admin["email"]) or not verify_password(str(data.get("password", "")), admin["password_hash"]):
+        record_login_failure(ip)
+        raise AppError(401, "Administrator email yoki paroli noto‘g‘ri")
+    reset_login_failures(ip)
+    return json_response(200, {"ok": True})
+
+
 @app.post("/api/integrations/sheets")
 async def sheets_webhook(request: Request):
     admin = database.primary_admin()

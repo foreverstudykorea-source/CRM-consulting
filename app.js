@@ -68,6 +68,8 @@ let suppressLeadCardClick = false;
 let pendingFollowup = null;
 let activeReminderId = null;
 let viewHistory = [];
+let pendingAdminUnlockLeadId = null;
+const unlockedSensitiveLeads = new Set();
 const mainContent = document.getElementById("main-content");
 const modalRoot = document.getElementById("modal-root");
 const authRoot = document.getElementById("auth-root");
@@ -417,6 +419,7 @@ function closeModal() {
   modalRoot.innerHTML = "";
   document.body.style.overflow = "";
   activeReminderId = null;
+  pendingAdminUnlockLeadId = null;
   const restorePipeline = Boolean(pendingFollowup);
   pendingFollowup = null;
   if (restorePipeline) render();
@@ -430,6 +433,7 @@ function showLogin() {
 }
 async function finishLogin(result) {
   await reloadData();
+  unlockedSensitiveLeads.clear();
   viewHistory = [];
   state.view = "dashboard"; state.leadSearch = ""; state.leadStage = "all"; state.leadSource = "all"; state.leadPage = 1;
   closeModal(); render(); showToast(`${result.user.name} ish maydoni ochildi`);
@@ -449,6 +453,7 @@ function openAccountModal() {
 }
 async function logout() {
   await API.logout();
+  unlockedSensitiveLeads.clear(); pendingAdminUnlockLeadId = null;
   Auth.clearSession(); leads = []; operators = [];
   closeModal(); showLogin();
 }
@@ -470,9 +475,19 @@ function leadMetadata(lead) {
   const adUrl = lead.adUrl ? `<a href="${escapeHtml(lead.adUrl)}" target="_blank" rel="noopener noreferrer">Videoni ochish ${icon("arrow-right")}</a>` : "Havola kiritilmagan";
   return `<div class="detail-section"><h4>Lead maqsadi va reklama</h4><div class="detail-grid"><div class="detail-item"><small>Maqsad / yo‘nalish</small><strong>${intentInfo(lead.intent).label}</strong></div><div class="detail-item"><small>Xizmat</small><strong>${escapeHtml(lead.service)}</strong></div><div class="detail-item"><small>Reklama / video</small><strong>${escapeHtml(lead.adName || "Ko‘rsatilmagan")}</strong></div><div class="detail-item"><small>Video havolasi</small><strong class="detail-link">${adUrl}</strong></div><div class="detail-item"><small>Reklama kampaniyasi</small><strong>${escapeHtml(lead.campaignName || "—")}</strong></div><div class="detail-item"><small>Ad set</small><strong>${escapeHtml(lead.adsetName || "—")}</strong></div><div class="detail-item"><small>Forma</small><strong>${escapeHtml(lead.formName || "—")}</strong></div><div class="detail-item"><small>Meta ID’lar</small><strong>${escapeHtml([lead.adId, lead.adsetId, lead.campaignId, lead.formId].filter(Boolean).join(" · ") || "—")}</strong></div></div></div>`;
 }
+function isSensitiveLead(lead) {
+  if (!["kerak-emas", "sifatsiz"].includes(lead.stage)) return false;
+  return Date.now() - new Date(lead.createdAt).getTime() > 15 * 24 * 60 * 60 * 1000;
+}
+function openAdminUnlockModal(lead) {
+  pendingAdminUnlockLeadId = lead.id;
+  const age = Math.floor((Date.now() - new Date(lead.createdAt).getTime()) / (24 * 60 * 60 * 1000));
+  openModal(`${modalHeader("Administrator tasdig‘i", `${escapeHtml(lead.name)} · ${age} kun oldin yaratilgan`)}<div class="modal-body"><p class="unlock-note">Bu lead “${stageLabels[lead.stage]}” statusida 15 kundan ortiq. Ma’lumotlarni ko‘rish uchun administrator email va parolini kiriting.</p><form id="admin-unlock-form"><div class="form-grid"><div class="field"><label>Administrator email yoki telefon</label><input name="email" type="text" autocomplete="username" required placeholder="Administrator logini"></div><div class="field"><label>Administrator paroli</label><input name="password" type="password" autocomplete="current-password" required placeholder="Administrator paroli"></div></div><div class="modal-footer"><button type="button" class="btn btn-secondary" data-close-modal>Bekor qilish</button><button type="submit" class="btn btn-primary">Tasdiqlash va ochish</button></div></form></div>`);
+}
 function openLeadDetail(id) {
   const lead = findVisibleLead(id);
   if (!lead || !Auth.canViewLead(lead)) { denyAccess("Bu leadni ko‘rishga ruxsatingiz yo‘q"); return; }
+  if (isSensitiveLead(lead) && !Auth.isAdmin() && !unlockedSensitiveLeads.has(lead.id)) { openAdminUnlockModal(lead); return; }
   openModal(`${modalHeader("Lead ma’lumotlari", `#LD-${String(lead.id).padStart(4, "0")}`)}<div class="modal-body"><div class="lead-detail-top">${avatar(lead.name, lead.color, "avatar-lg")}<div><h3>${escapeHtml(lead.name)}</h3><p>${escapeHtml(lead.service)}</p></div>${statusPill(lead.stage)}</div><div class="detail-grid"><div class="detail-item"><small>Telefon raqam</small><strong>${escapeHtml(lead.phone)}</strong></div><div class="detail-item"><small>Lead manbasi</small><strong>${lead.source}</strong></div><div class="detail-item"><small>Mas’ul operator</small><strong>${escapeHtml(lead.owner)}</strong></div><div class="detail-item"><small>Qayta aloqa</small><strong>${lead.callback ? `${formatShortDate(lead.callback.date)}, ${lead.callback.time}` : "Rejalashtirilmagan"}</strong></div><div class="detail-item"><small>Yaratilgan sana</small><strong>${lead.createdAt ? formatDate(lead.createdAt, true) : "—"}</strong></div><div class="detail-item"><small>Yangilangan sana</small><strong>${lead.updatedAt ? formatDate(lead.updatedAt, true) : "—"}</strong></div><div class="detail-item"><small>Yaratuvchi</small><strong>${escapeHtml(lead.createdByName || "Integratsiya")}</strong></div><div class="detail-item"><small>Tashqi ID</small><strong>${escapeHtml(lead.externalId || "—")}</strong></div></div>${leadMetadata(lead)}<div class="detail-section"><h4>So‘nggi izoh</h4><div class="lead-note-preview">${escapeHtml(lead.note || "Izoh qo‘shilmagan")}</div></div><div class="detail-section"><h4>Faollik tarixi</h4>${(lead.history || []).map(item => `<div class="timeline-item"><strong>${escapeHtml(item.title)}</strong><p>${escapeHtml(item.text)}</p><small>${item.actor ? `${escapeHtml(item.actor)} · ` : ""}${formatDate(item.date, true)}</small></div>`).join("")}</div><div class="detail-section"><h4>Izoh qo‘shish</h4><textarea id="lead-note" placeholder="Suhbat natijasini yozing..." style="width:100%;min-height:75px;padding:10px;border:1px solid #dce4ed;border-radius:7px;resize:vertical"></textarea><button class="btn btn-secondary btn-sm" style="margin-top:8px" data-add-note="${lead.id}">${icon("note")} Izohni saqlash</button></div><div class="modal-footer" style="margin-left:-21px;margin-right:-21px"><button class="btn btn-secondary btn-back" data-close-modal>${icon("chevron-left")} Orqaga</button>${Auth.can("leads:delete") ? `<button class="btn btn-danger" data-delete-lead="${lead.id}">${icon("trash")} O‘chirish</button>` : `<span class="permission-note">O‘chirish faqat administrator uchun</span>`}<span style="flex:1"></span><button class="btn btn-secondary" data-followup-lead="${lead.id}">${icon("clock")} Qayta aloqa</button><a class="btn btn-secondary" style="text-decoration:none" href="tel:${lead.phone.replace(/\s/g, "")}">${icon("phone")} Qo‘ng‘iroq</a><button class="btn btn-primary" data-edit-lead="${lead.id}">${icon("edit")} Tahrirlash</button></div></div>`, true);
 }
 function openLeadNoteModal(id) {
@@ -686,6 +701,14 @@ document.addEventListener("submit", async event => {
   const data = Object.fromEntries(new FormData(form).entries());
   if (form.id === "login-form") { await performLogin(data.email, data.password); return; }
   if (form.id === "password-form") { await API.changePassword({ currentPassword: data.currentPassword, newPassword: data.newPassword }); Auth.clearSession(); closeModal(); showLogin(); showToast("Parol yangilandi. Yangi parol bilan qaytadan kiring"); return; }
+  if (form.id === "admin-unlock-form") {
+    const leadId = pendingAdminUnlockLeadId;
+    await API.verifyAdmin(data.email.trim(), data.password);
+    unlockedSensitiveLeads.add(Number(leadId));
+    closeModal();
+    openLeadDetail(leadId);
+    return;
+  }
   if (form.id === "followup-form") {
     const lead = findVisibleLead(pendingFollowup?.leadId);
     if (!lead || !Auth.canEditLead(lead)) { denyAccess(); return; }

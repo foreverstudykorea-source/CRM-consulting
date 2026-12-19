@@ -118,6 +118,8 @@ class CRMHandler(BaseHTTPRequestHandler):
             if path == "/api/integrations/sheets" and self.command == "POST":
                 return self.sheets_webhook()
             session = self.session()
+            if path == "/api/auth/verify-admin" and self.command == "POST":
+                return self.verify_admin_access(session)
             if path == "/api/auth/me" and self.command == "GET":
                 return self.send_json(200, {"user": session["account"], "csrfToken": session["csrf"]})
             if path == "/api/auth/change-password" and self.command == "POST":
@@ -203,6 +205,20 @@ class CRMHandler(BaseHTTPRequestHandler):
         self.reset_login_failures(ip)
         token, csrf = self.database.create_session(user["id"])
         return self.send_json(200, {"user": self.database._account(user), "csrfToken": csrf}, {"Set-Cookie": session_cookie(token, SESSION_TTL_SECONDS, SESSION_COOKIE_SECURE)})
+
+    def verify_admin_access(self, session):
+        if session["user"]["role"] == "admin":
+            return self.send_json(200, {"ok": True})
+        ip = self.client_ip()
+        if not self.login_rate_allowed(ip):
+            raise AppError(429, "Juda ko‘p urinish. 5 daqiqadan keyin qayta urinib ko‘ring")
+        data = self.read_json()
+        admin = self.database.primary_admin()
+        if not admin or not constant_time_equal(data.get("email"), admin["email"]) or not verify_password(str(data.get("password", "")), admin["password_hash"]):
+            self.record_login_failure(ip)
+            raise AppError(401, "Administrator email yoki paroli noto‘g‘ri")
+        self.reset_login_failures(ip)
+        return self.send_json(200, {"ok": True})
 
     def sheets_webhook(self):
         admin = self.database.primary_admin()
