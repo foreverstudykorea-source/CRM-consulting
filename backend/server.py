@@ -10,6 +10,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 from .config import APP_ENV, BASE_DIR, SESSION_COOKIE_SECURE, SESSION_TTL_SECONDS, WEBHOOK_SECRET
 from .database import AppError, Database
+from .exports import report_csv as build_report_csv
 from .security import clear_session_cookie, constant_time_equal, parse_cookies, session_cookie, verify_password
 
 STATIC_FILES = {"index.html", "styles.css", "app.js", "auth.js", "api.js", "favicon.svg", "favicon.png", "favicon.ico", "manifest.webmanifest", "sw.js", "offline.html", "pwa-192.png", "pwa-512.png"}
@@ -221,16 +222,7 @@ class CRMHandler(BaseHTTPRequestHandler):
         return self.send_json(200, self.database.import_sheet_rows(rows, admin))
 
     def export_report_csv(self, user, period, anchor=None):
-        report = self.database.report(user, period, anchor)
-        output = io.StringIO()
-        writer = csv.writer(output)
-        writer.writerow(["Hisobot davri", report["label"]])
-        writer.writerow(["Xodim", "Leadlar", "Bajarilgan qo‘ng‘iroqlar", "Qiziqdi", "Sifatli lead", "Sifatsiz lead", "Shartnoma", "Konversiya %"])
-        for employee in report["employees"]:
-            writer.writerow([employee["name"], employee["total"], employee["calls"], employee["interested"], employee["qualified"], employee["unqualified"], employee["contracts"], employee["conversion"]])
-        writer.writerow([])
-        writer.writerow(["Jami", report["summary"]["total"], report["summary"]["calls"], report["summary"]["interested"], report["summary"]["qualified"], report["summary"]["unqualified"], report["summary"]["contracts"], report["summary"]["conversion"]])
-        content = ("\ufeff" + output.getvalue()).encode("utf-8")
+        content = ("\ufeff" + build_report_csv(self.database.report(user, period, anchor))).encode("utf-8")
         self.send_bytes(200, content, "text/csv; charset=utf-8", {"Content-Disposition": f'attachment; filename="forever-crm-{period}-report.csv"', "Cache-Control": "no-store"})
 
     def export_csv(self, user, query):

@@ -13,6 +13,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 
 from .config import APP_ENV, BASE_DIR, SESSION_COOKIE_SECURE, SESSION_TTL_SECONDS, WEBHOOK_SECRET
 from .database import AppError, Database
+from .exports import report_csv as build_report_csv
 from .security import clear_session_cookie, constant_time_equal, session_cookie, verify_password
 
 STATIC_FILES = {"index.html", "styles.css", "app.js", "auth.js", "api.js", "favicon.svg", "favicon.png", "favicon.ico", "manifest.webmanifest", "sw.js", "offline.html", "pwa-192.png", "pwa-512.png"}
@@ -300,16 +301,7 @@ def purge_demo(request: Request):
 
 
 def report_csv(user, period, anchor=None):
-    report = database.report(user, period, anchor)
-    output = io.StringIO()
-    writer = csv.writer(output)
-    writer.writerow(["Hisobot davri", report["label"]])
-    writer.writerow(["Xodim", "Leadlar", "Bajarilgan qo‘ng‘iroqlar", "Qiziqdi", "Sifatli lead", "Sifatsiz lead", "Shartnoma", "Konversiya %"])
-    for employee in report["employees"]:
-        writer.writerow([employee["name"], employee["total"], employee["calls"], employee["interested"], employee["qualified"], employee["unqualified"], employee["contracts"], employee["conversion"]])
-    writer.writerow([])
-    writer.writerow(["Jami", report["summary"]["total"], report["summary"]["calls"], report["summary"]["interested"], report["summary"]["qualified"], report["summary"]["unqualified"], report["summary"]["contracts"], report["summary"]["conversion"]])
-    return output.getvalue()
+    return build_report_csv(database.report(user, period, anchor))
 
 
 def leads_csv(user, query):
