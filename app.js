@@ -393,6 +393,21 @@ function showToast(message, type = "success") {
   document.getElementById("toast-container").appendChild(toast);
   setTimeout(() => toast.remove(), 3200);
 }
+function setLoading(visible) {
+  let loader = document.getElementById("loading-screen");
+  if (!loader && visible) {
+    loader = document.createElement("div");
+    loader.id = "loading-screen";
+    loader.className = "loading-screen";
+    loader.setAttribute("role", "status");
+    loader.setAttribute("aria-live", "polite");
+    loader.innerHTML = `<div class="loading-card"><img src="/favicon.png" alt="Forever Study"><strong>FOREVER CRM</strong><span class="loading-spinner" aria-hidden="true"></span><p>Yuklanmoqda...</p></div>`;
+    document.body.appendChild(loader);
+  }
+  if (!loader) return;
+  loader.classList.toggle("hidden", !visible);
+  if (!visible) setTimeout(() => loader.remove(), 250);
+}
 function openModal(content, large = false) {
   modalRoot.innerHTML = `<div class="modal-backdrop"><section class="modal ${large ? "modal-lg" : ""}" role="dialog" aria-modal="true">${content}</section></div>`;
   document.body.style.overflow = "hidden";
@@ -420,8 +435,13 @@ async function finishLogin(result) {
   closeModal(); render(); showToast(`${result.user.name} ish maydoni ochildi`);
 }
 async function performLogin(email, password) {
-  const result = await API.login(email, password);
-  await finishLogin(result);
+  setLoading(true);
+  try {
+    const result = await API.login(email, password);
+    await finishLogin(result);
+  } finally {
+    setLoading(false);
+  }
 }
 function openAccountModal() {
   const user = Auth.getUser();
@@ -570,7 +590,7 @@ function globalSearch(query) {
 
 async function handleClick(event) {
   const target = event.target;
-  if (target.closest("[data-bootstrap-retry]")) { await bootstrapApp(); return; }
+  if (target.closest("[data-bootstrap-retry]")) { setLoading(true); await bootstrapApp(); return; }
   if (target.closest("#profile-button")) { openAccountModal(); return; }
   if (target.closest("[data-logout]")) { await logout(); return; }
   const statFilter = target.closest("[data-stat-filter]");
@@ -791,6 +811,13 @@ async function bootstrapApp() {
   } catch (error) {
     if (error.status === 401) { Auth.clearSession(); leads = []; operators = []; showLogin(); return; }
     mainContent.innerHTML = `<div class="panel empty-state"><strong>Server bilan aloqa yo‘q</strong><p>${escapeHtml(error.message || "Backend ishga tushirilmagan")}</p><button class="btn btn-primary" style="margin-top:15px" data-bootstrap-retry>Qayta urinib ko‘rish</button></div>`;
+  } finally {
+    setLoading(false);
   }
+}
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(error => console.error("PWA service worker xatosi", error));
+  });
 }
 bootstrapApp();

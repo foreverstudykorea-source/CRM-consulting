@@ -15,7 +15,7 @@ from .config import APP_ENV, BASE_DIR, SESSION_COOKIE_SECURE, SESSION_TTL_SECOND
 from .database import AppError, Database
 from .security import clear_session_cookie, constant_time_equal, session_cookie, verify_password
 
-STATIC_FILES = {"index.html", "styles.css", "app.js", "auth.js", "api.js", "favicon.svg", "favicon.png", "favicon.ico"}
+STATIC_FILES = {"index.html", "styles.css", "app.js", "auth.js", "api.js", "favicon.svg", "favicon.png", "favicon.ico", "manifest.webmanifest", "sw.js", "offline.html", "pwa-192.png", "pwa-512.png"}
 SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
