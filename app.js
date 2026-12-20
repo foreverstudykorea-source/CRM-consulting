@@ -320,7 +320,33 @@ function renderReports() {
   }
   const summary = data.summary;
   const periodNames = { daily: "Kunlik", weekly: "Haftalik", monthly: "Oylik" };
-  mainContent.innerHTML = `${pageHead("Hisobotlar", "", "Har xodimning davriy natijasi", `<button class="btn btn-secondary" data-export="report">${icon("download")} CSV hisobot</button>`)}<div class="report-controls"><div class="filter-tabs" style="margin:0">${Object.entries(periodNames).map(([key, label]) => `<button class="filter-tab ${state.reportPeriod === key ? "active" : ""}" data-report-period="${key}">${label}</button>`).join("")}</div><div class="report-nav"><button class="page-button" data-report-shift="-1" aria-label="Oldingi davr">${icon("chevron-left")}</button><strong>${data.label}</strong><button class="page-button" data-report-shift="1" aria-label="Keyingi davr">${icon("chevron-right")}</button></div></div><div class="report-kpis"><div class="report-kpi"><span>Jami leadlar</span><strong>${formatNumber(summary.total)}</strong><small>${data.label}</small></div><div class="report-kpi"><span>Bajarilgan qo‘ng‘iroqlar</span><strong>${formatNumber(summary.calls)}</strong><small>Follow-up yakunlangan</small></div><div class="report-kpi"><span>Shartnomalar</span><strong>${formatNumber(summary.contracts)}</strong><small>Shartnoma bo‘lgan sana bo‘yicha</small></div><div class="report-kpi"><span>Umumiy konversiya</span><strong>${summary.conversion}%</strong><small>Lead → shartnoma</small></div></div><div class="stage-summary"><span><i class="dot dot-blue"></i> Qiziqdi: <strong>${summary.interested}</strong></span><span><i class="dot dot-green"></i> Sifatli lead: <strong>${summary.qualified}</strong></span><span><i class="dot dot-red"></i> Sifatsiz lead: <strong>${summary.unqualified}</strong></span></div><section class="panel table-card"><div class="panel-head" style="padding:15px 15px 0"><div><h3 class="card-title">Xodimlar kesimidagi natijalar</h3><p class="panel-subtitle">${Auth.isAdmin() ? "Barcha faol xodimlar" : "Sizning shaxsiy natijangiz"}</p></div></div><div class="table-wrap"><table class="data-table report-table"><thead><tr><th>Xodim</th><th>Leadlar</th><th>Qo‘ng‘iroqlar</th><th>Qiziqdi</th><th>Sifatli lead</th><th>Sifatsiz lead</th><th>Shartnoma</th><th>Konversiya</th></tr></thead><tbody>${data.employees.map(employee => `<tr><td><strong>${escapeHtml(employee.name)}</strong></td><td>${employee.total}</td><td>${employee.calls}</td><td>${employee.interested}</td><td><span class="metric-good">${employee.qualified}</span></td><td><span class="metric-bad">${employee.unqualified}</span></td><td><strong>${employee.contracts}</strong></td><td><strong>${employee.conversion}%</strong></td></tr>`).join("")}<tr class="report-total"><td>Jami</td><td>${summary.total}</td><td>${summary.calls}</td><td>${summary.interested}</td><td>${summary.qualified}</td><td>${summary.unqualified}</td><td>${summary.contracts}</td><td>${summary.conversion}%</td></tr></tbody></table></div></section>`;
+  mainContent.innerHTML = `${pageHead("Hisobotlar", "", "Har xodimning davriy natijasi", `<button class="btn btn-secondary" data-export="report">${icon("download")} CSV hisobot</button>`)}
+    <div class="report-kpis">
+      <div class="report-kpi"><span>Jami leadlar</span><strong>${formatNumber(summary.total)}</strong><small>${data.label}</small></div>
+      <div class="report-kpi"><span>Bajarilgan qo‘ng‘iroqlar</span><strong>${formatNumber(summary.calls)}</strong><small>Follow-up yakunlangan</small></div>
+      <div class="report-kpi"><span>Shartnomalar</span><strong>${formatNumber(summary.contracts)}</strong><small>Shartnoma bo‘lgan sana bo‘yicha</small></div>
+      <div class="report-kpi"><span>Umumiy konversiya</span><strong>${summary.conversion}%</strong><small>Lead → shartnoma</small></div></div>
+    <div class="stage-summary"><span><i class="dot dot-blue"></i> Qiziqdi: <strong>${summary.interested}</strong></span><span><i class="dot dot-green"></i> Sifatli lead: <strong>${summary.qualified}</strong></span><span><i class="dot dot-red"></i> Sifatsiz lead: <strong>${summary.unqualified}</strong></span></div>
+    <section class="panel table-card report-card">
+      <div class="report-controls">
+        <div><h3 class="card-title">Xodimlar kesimidagi natijalar</h3><p class="panel-subtitle">${Auth.isAdmin() ? "Barcha faol xodimlar" : "Sizning shaxsiy natijangiz"}</p></div>
+        <div class="report-periods" role="group" aria-label="Hisobot davri">
+          ${Object.entries(periodNames).map(([key, label]) => `<button class="filter-tab ${state.reportPeriod === key ? "active" : ""}" data-report-period="${key}" aria-pressed="${state.reportPeriod === key}">${label}</button>`).join("")}
+        </div>
+        <div class="report-nav">
+          <button class="page-button" data-report-shift="-1" aria-label="Oldingi davr">${icon("chevron-left")}</button>
+          <strong>${escapeHtml(data.label)}</strong>
+          <button class="page-button" data-report-shift="1" aria-label="Keyingi davr">${icon("chevron-right")}</button>
+        </div>
+      </div>
+      <div class="table-wrap"><table class="data-table report-table">
+        <thead><tr><th>Xodim</th><th>Leadlar</th><th>Qo‘ng‘iroqlar</th><th>Qiziqdi</th><th>Sifatli lead</th><th>Sifatsiz lead</th><th>Shartnoma</th><th>Konversiya</th></tr></thead>
+        <tbody>
+          ${data.employees.map(employee => `<tr><td><strong>${escapeHtml(employee.name)}</strong></td><td>${employee.total}</td><td>${employee.calls}</td><td>${employee.interested}</td><td><span class="metric-good">${employee.qualified}</span></td><td><span class="metric-bad">${employee.unqualified}</span></td><td><strong>${employee.contracts}</strong></td><td><strong>${employee.conversion}%</strong></td></tr>`).join("")}
+          <tr class="report-total"><td>Jami</td><td>${summary.total}</td><td>${summary.calls}</td><td>${summary.interested}</td><td>${summary.qualified}</td><td>${summary.unqualified}</td><td>${summary.contracts}</td><td>${summary.conversion}%</td></tr>
+        </tbody>
+      </table></div>
+    </section>`;
 }
 function settingsContent() {
   if (state.settingsTab === "notifications") return `<section class="panel settings-form"><h2>Bildirishnoma sozlamalari</h2><p>Qaysi hodisalar haqida xabar olishni tanlang.</p>${[["newLead", "Yangi lead kelganda", "Yangi murojaat tizimga qo‘shilganda bildirishnoma oling."], ["callback", "Qayta aloqa eslatmasi", "Rejalashtirilgan qo‘ng‘iroqdan 15 daqiqa oldin eslatma."], ["dailyReport", "Kunlik hisobot", "Har kuni yakunida jamoa natijalari haqida qisqa hisobot."]].map(([key, title, text]) => `<div class="switch-row"><div><strong>${title}</strong><small>${text}</small></div><button class="toggle ${settings.notifications[key] ? "on" : ""}" data-notification-toggle="${key}" aria-label="${title}"></button></div>`).join("")}</section>`;

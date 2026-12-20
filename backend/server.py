@@ -13,7 +13,7 @@ from .database import AppError, Database
 from .exports import report_csv as build_report_csv
 from .security import clear_session_cookie, constant_time_equal, parse_cookies, session_cookie, verify_password
 
-STATIC_FILES = {"index.html", "styles.css", "app.js", "auth.js", "api.js", "favicon.svg", "favicon.png", "favicon.ico", "manifest.webmanifest", "sw.js", "offline.html", "pwa-192.png", "pwa-512.png"}
+STATIC_FILES = {"index.html", "styles.css", "app.js", "auth.js", "api.js", "favicon.svg", "forever-study.png", "favicon.png", "favicon.ico", "manifest.webmanifest", "sw.js", "offline.html", "pwa-192.png", "pwa-512.png"}
 
 
 class CRMHandler(BaseHTTPRequestHandler):

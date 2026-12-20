@@ -1,25 +1,13 @@
 const FOREVER_HEADERS = {
-  external_id: "external_id", row_id: "external_id", name: "name", ism: "name", ism_sharif: "name", "f.i.sh.": "name",
-  phone: "phone", telefon: "phone", telefon_raqami: "phone", source: "source", manba: "source", service: "service", xizmat: "service",
+  external_id: "external_id", row_id: "external_id", name: "name", full_name: "name", ism: "name", ism_sharif: "name", "f.i.sh.": "name",
+  phone: "phone", phone_number: "phone", telefon: "phone", telefon_raqami: "phone", source: "source", manba: "source", service: "service", xizmat: "service",
   note: "note", izoh: "note", owner_email: "owner_email", operator_email: "owner_email", operator: "operator_name",
   lead_kelgan_sana: "created_time", sana: "created_time", created_time: "created_time",
   yosh: "age", degree: "degree", "ielts_/_topik_/_ska": "certificate",
-  qiziqish_darajasi: "interest", status: "stage", keyingi_aloqa_sanasi_va_vaqti: "callback_text",
-  keyingi_bog‘lanish_sanasi: "callback_text", rejalashtirilgan_qabul_davri: "planned_period",
-  tayyorlanishi_kerak_bo‘lgan_hujjatlar: "documents"
+  qiziqish_darajasi: "interest", keyingi_aloqa_sanasi_va_vaqti: "callback_text",
+  keyingi_bog_lanish_sanasi: "callback_text", rejalashtirilgan_qabul_davri: "planned_period",
+  tayyorlanishi_kerak_bo_lgan_hujjatlar: "documents"
 };
-
-function foreverCrmStage(value, sheetName) {
-  const stage = String(value || "").trim().toLowerCase();
-  if (stage === "shartnoma qildi") return "shartnoma-qildi";
-  if (["meeting bo'ldi", "meeting belgilandi", "ofisga kelmoqchi"].includes(stage)) return "meeting";
-  if (stage === "qilmaydigan bo'ldi") return "kerak-emas";
-  if (stage.includes("kuzgi") || stage.includes("kuzga")) return "kuzga";
-  const tab = String(sheetName || "").toLowerCase();
-  if (tab.includes("kuzga")) return "kuzga";
-  if (tab.includes("shartnoma")) return "shartnoma-qildi";
-  return "yangi";
-}
 
 function foreverCrmDate(value) {
   if (value instanceof Date && !isNaN(value.getTime())) return value.toISOString();
@@ -106,17 +94,14 @@ function syncForeverCrmLeads() {
           phone: String(raw.phone || ""),
           source: String(raw.source || "Sayt"),
           service: String(raw.service || raw.degree || "Konsultatsiya"),
-          stage: foreverCrmStage(raw.stage, sheet.getName()),
+          stage: "yangi",
           note: foreverCrmNote(raw),
           owner_email: String(raw.owner_email || properties.getProperty("OWNER_EMAIL") || ""),
           created_time: foreverCrmDate(raw.created_time)
         });
         lastRow = index + 1;
       }
-      if (!rows.length) {
-        properties.setProperty(propertyKey, String(Math.max(firstNewRow, values.length + 1)));
-        return;
-      }
+      if (!rows.length) return;
       const response = UrlFetchApp.fetch(properties.getProperty("CRM_WEBHOOK_URL"), {
         method: "post",
         contentType: "application/json",

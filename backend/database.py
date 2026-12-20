@@ -579,7 +579,7 @@ class Database:
                 source_key = str(row.get("source", "Sayt")).strip().lower()
                 data = {
                     "name": row.get("name"), "phone": row.get("phone"), "source": source_map.get(source_key, "Sayt"),
-                    "service": row.get("service") or row.get("form_name") or "Konsultatsiya", "stage": row.get("stage", "yangi"), "note": row.get("note", ""), "ownerId": owner_id,
+                    "service": row.get("service") or row.get("form_name") or "Konsultatsiya", "stage": "yangi", "note": row.get("note", ""), "ownerId": owner_id,
                     "ad_id": row.get("ad_id", ""), "ad_name": row.get("ad_name", ""), "adset_id": row.get("adset_id", ""), "adset_name": row.get("adset_name", ""),
                     "campaign_id": row.get("campaign_id", ""), "campaign_name": row.get("campaign_name", ""), "form_id": row.get("form_id", ""), "form_name": row.get("form_name", ""),
                     "platform": source_key, "is_organic": row.get("is_organic"), "ad_url": row.get("ad_url", ""), "intent": row.get("intent") or classify_intent(row)
