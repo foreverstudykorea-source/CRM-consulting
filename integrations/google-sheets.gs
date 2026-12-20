@@ -22,6 +22,7 @@ function foreverCrmNote(raw) {
     ["IELTS / TOPIK / SKA", raw.certificate],
     ["Degree", raw.degree],
     ["Qiziqish darajasi", raw.interest],
+    ["Sheet statusi", raw.stage],
     ["Qabul davri", raw.planned_period],
     ["Hujjatlar", raw.documents],
     ["Keyingi aloqa", raw.callback_text],
