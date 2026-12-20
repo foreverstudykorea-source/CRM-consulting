@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=24">
+  <link rel="stylesheet" href="styles.css?v=26">
   <link rel="stylesheet" href="theme.css?v=1">
 </head>
 <body>
@@ -131,8 +131,19 @@
   <div id="auth-root"></div>
   <div id="modal-root"></div>
   <div class="toast-container" id="toast-container" aria-live="polite"></div>
-  <script src="api.js?v=3"></script>
+  <button id="ai-chat-button" class="ai-chat-button" type="button" aria-label="AI yordamchini ochish" hidden><svg class="icon"><use href="#i-headset"/></svg><span>AI yordamchi</span></button>
+  <section id="ai-chat-panel" class="ai-chat-panel" aria-label="AI yordamchi chat" hidden>
+    <header class="ai-chat-header"><div><strong>AI yordamchi</strong><small>CRM ma’lumotlari bo‘yicha yordam</small></div><button type="button" class="modal-close" data-ai-close aria-label="Chatni yopish"><svg class="icon"><use href="#i-x"/></svg></button></header>
+    <div id="ai-chat-messages" class="ai-chat-messages" aria-live="polite"></div>
+    <div id="ai-chat-suggestions" class="ai-chat-suggestions">
+      <button type="button" data-ai-prompt="Bugungi leadlar">Bugungi leadlar</button>
+      <button type="button" data-ai-prompt="Kechikkan qayta aloqalar">Kechikkan aloqalar</button>
+      <button type="button" data-ai-prompt="Haftalik hisobot">Haftalik hisobot</button>
+    </div>
+    <form id="ai-chat-form" class="ai-chat-form"><input id="ai-chat-input" type="text" maxlength="1000" autocomplete="off" placeholder="Savolingizni yozing..." aria-label="AI yordamchiga savol"><button type="submit" class="btn btn-primary" aria-label="Yuborish"><svg class="icon"><use href="#i-arrow-right"/></svg></button></form>
+  </section>
+  <script src="api.js?v=4"></script>
   <script src="auth.js?v=2"></script>
-  <script src="app.js?v=25"></script>
+  <script src="app.js?v=26"></script>
 </body>
 </html>

@@ -119,6 +119,7 @@ class Database:
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     token_hash TEXT NOT NULL UNIQUE,
                     csrf_token TEXT NOT NULL,
+                    device_id TEXT,
                     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
                     expires_at INTEGER NOT NULL,
                     created_at TEXT NOT NULL
@@ -180,6 +181,9 @@ class Database:
             else:
                 connection.executescript(schema)
                 lead_columns = {row["name"] for row in connection.execute("PRAGMA table_info(leads)").fetchall()}
+            session_columns = {row["name"] for row in connection.execute("SELECT column_name AS name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'sessions'").fetchall()} if self.postgres else {row["name"] for row in connection.execute("PRAGMA table_info(sessions)").fetchall()}
+            if "device_id" not in session_columns:
+                connection.execute("ALTER TABLE sessions ADD COLUMN device_id TEXT")
             if "contracted_at" not in lead_columns:
                 connection.execute("ALTER TABLE leads ADD COLUMN contracted_at TEXT")
             connection.execute("CREATE INDEX IF NOT EXISTS idx_leads_contracted ON leads(contracted_at)")
@@ -265,21 +269,21 @@ class Database:
         with self.connect() as connection:
             return connection.execute("SELECT * FROM users WHERE role = 'admin' AND active = 1 ORDER BY id LIMIT 1").fetchone()
 
-    def create_session(self, user_id):
+    def create_session(self, user_id, device_id=""):
         token = new_token()
         csrf = new_token()
         with self.connect() as connection:
-            connection.execute("INSERT INTO sessions(token_hash,csrf_token,user_id,expires_at,created_at) VALUES (?,?,?,?,?)", (token_hash(token), csrf, user_id, utc_timestamp() + SESSION_TTL_SECONDS, utc_now()))
+            connection.execute("INSERT INTO sessions(token_hash,csrf_token,user_id,expires_at,created_at,device_id) VALUES (?,?,?,?,?,?)", (token_hash(token), csrf, user_id, utc_timestamp() + SESSION_TTL_SECONDS, utc_now(), device_id))
         return token, csrf
 
     def get_session(self, token):
         if not token:
             return None
         with self.connect() as connection:
-            row = connection.execute("SELECT sessions.csrf_token, sessions.expires_at, users.* FROM sessions JOIN users ON users.id = sessions.user_id WHERE sessions.token_hash = ? AND sessions.expires_at > ? AND users.active = 1", (token_hash(token), utc_timestamp())).fetchone()
+            row = connection.execute("SELECT sessions.csrf_token, sessions.expires_at, sessions.device_id, users.* FROM sessions JOIN users ON users.id = sessions.user_id WHERE sessions.token_hash = ? AND sessions.expires_at > ? AND users.active = 1", (token_hash(token), utc_timestamp())).fetchone()
             if not row:
                 return None
-            return {"user": dict(row), "account": self._account(row), "csrf": row["csrf_token"]}
+            return {"user": dict(row), "account": self._account(row), "csrf": row["csrf_token"], "deviceId": row["device_id"] or ""}
 
     def delete_session(self, token):
         with self.connect() as connection:

@@ -8,6 +8,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
+from .assistant import answer as assistant_answer
 from .config import APP_ENV, BASE_DIR, SESSION_COOKIE_SECURE, SESSION_TTL_SECONDS, WEBHOOK_SECRET
 from .database import AppError, Database
 from .exports import report_csv as build_report_csv
@@ -120,8 +121,17 @@ class CRMHandler(BaseHTTPRequestHandler):
             session = self.session()
             if path == "/api/auth/verify-admin" and self.command == "POST":
                 return self.verify_admin_access(session)
+            if path == "/api/ai/chat" and self.command == "POST":
+                self.require_csrf(session)
+                data = self.read_json()
+                message = str(data.get("message", "")).strip()
+                if not message:
+                    raise AppError(422, "Savol matni bo‘sh")
+                if len(message) > 1000:
+                    raise AppError(422, "Savol 1000 belgidan oshmasligi kerak")
+                return self.send_json(200, {"reply": assistant_answer(self.database, session["user"], message)})
             if path == "/api/auth/me" and self.command == "GET":
-                return self.send_json(200, {"user": session["account"], "csrfToken": session["csrf"]})
+                return self.send_json(200, {"user": session["account"], "csrfToken": session["csrf"], "deviceId": session["deviceId"]})
             if path == "/api/auth/change-password" and self.command == "POST":
                 self.require_csrf(session)
                 data = self.read_json()
@@ -203,8 +213,9 @@ class CRMHandler(BaseHTTPRequestHandler):
             self.record_login_failure(ip)
             raise AppError(401, "Email yoki parol noto‘g‘ri")
         self.reset_login_failures(ip)
-        token, csrf = self.database.create_session(user["id"])
-        return self.send_json(200, {"user": self.database._account(user), "csrfToken": csrf}, {"Set-Cookie": session_cookie(token, SESSION_TTL_SECONDS, SESSION_COOKIE_SECURE)})
+        device_id = self.headers.get("X-Device-ID", "")[:100]
+        token, csrf = self.database.create_session(user["id"], device_id)
+        return self.send_json(200, {"user": self.database._account(user), "csrfToken": csrf, "deviceId": device_id}, {"Set-Cookie": session_cookie(token, SESSION_TTL_SECONDS, SESSION_COOKIE_SECURE)})
 
     def verify_admin_access(self, session):
         if session["user"]["role"] == "admin":

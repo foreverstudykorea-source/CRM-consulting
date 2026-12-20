@@ -11,6 +11,7 @@ from urllib.parse import parse_qs
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 
+from .assistant import answer as assistant_answer
 from .config import APP_ENV, BASE_DIR, SESSION_COOKIE_SECURE, SESSION_TTL_SECONDS, WEBHOOK_SECRET
 from .database import AppError, Database
 from .exports import report_csv as build_report_csv
@@ -153,9 +154,10 @@ async def login(request: Request):
         record_login_failure(ip)
         raise AppError(401, "Email yoki parol noto‘g‘ri")
     reset_login_failures(ip)
-    token, csrf = database.create_session(user["id"])
+    device_id = request.headers.get("X-Device-ID", "")[:100]
+    token, csrf = database.create_session(user["id"], device_id)
     cookie = session_cookie(token, SESSION_TTL_SECONDS, SESSION_COOKIE_SECURE)
-    return json_response(200, {"user": database._account(user), "csrfToken": csrf}, {"Set-Cookie": cookie})
+    return json_response(200, {"user": database._account(user), "csrfToken": csrf, "deviceId": device_id}, {"Set-Cookie": cookie})
 
 
 @app.post("/api/auth/verify-admin")
@@ -173,6 +175,19 @@ async def verify_admin_access(request: Request):
         raise AppError(401, "Administrator email yoki paroli noto‘g‘ri")
     reset_login_failures(ip)
     return json_response(200, {"ok": True})
+
+
+@app.post("/api/ai/chat")
+async def ai_chat(request: Request):
+    session = current_session(request)
+    require_csrf(request, session)
+    data = await read_json(request)
+    message = str(data.get("message", "")).strip()
+    if not message:
+        raise AppError(422, "Savol matni bo‘sh")
+    if len(message) > 1000:
+        raise AppError(422, "Savol 1000 belgidan oshmasligi kerak")
+    return json_response(200, {"reply": assistant_answer(database, session["user"], message)})
 
 
 @app.post("/api/integrations/sheets")
@@ -197,7 +212,7 @@ async def sheets_webhook(request: Request):
 @app.get("/api/auth/me")
 def auth_me(request: Request):
     session = current_session(request)
-    return json_response(200, {"user": session["account"], "csrfToken": session["csrf"]})
+    return json_response(200, {"user": session["account"], "csrfToken": session["csrf"], "deviceId": session["deviceId"]})
 
 
 @app.post("/api/auth/change-password")

@@ -4,6 +4,11 @@
   }
   let csrfToken = null;
   let user = null;
+  let deviceId = localStorage.getItem("forever-crm-device-id");
+  if (!deviceId) {
+    deviceId = crypto.randomUUID ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+    localStorage.setItem("forever-crm-device-id", deviceId);
+  }
 
   async function request(path, options = {}) {
     const config = { credentials: "same-origin", ...options };
@@ -25,7 +30,7 @@
   }
   async function loadConfig() { return request("/api/config"); }
   async function login(email, password) {
-    const data = await request("/api/auth/login", { method: "POST", body: { email, password } });
+    const data = await request("/api/auth/login", { method: "POST", body: { email, password }, headers: { "X-Device-ID": deviceId } });
     setSession(data);
     return data;
   }
@@ -36,6 +41,7 @@
     finally { user = null; csrfToken = null; }
   }
   async function bootstrap() { const data = await request("/api/bootstrap"); setSession(data); return data; }
+  async function chat(message) { return request("/api/ai/chat", { method: "POST", body: { message } }); }
   async function exportCSV(query = "") {
     const response = await fetch(`/api/export.csv${query}`, { credentials: "same-origin" });
     if (!response.ok) {
@@ -46,8 +52,9 @@
   }
 
   window.ForeverAPI = {
-    request, setSession, loadConfig, login, me, verifyAdmin, logout, bootstrap, exportCSV,
+    request, setSession, loadConfig, login, me, verifyAdmin, logout, bootstrap, chat, exportCSV,
     get user() { return user; },
+    get deviceId() { return deviceId; },
     get leads() { return request("/api/leads"); },
     createLead: data => request("/api/leads", { method: "POST", body: data }),
     updateLead: (id, data) => request(`/api/leads/${id}`, { method: "PUT", body: data }),

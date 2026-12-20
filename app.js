@@ -374,6 +374,7 @@ function renderNotifications() {
 }
 function applySettings() {
   const user = Auth.getUser();
+  document.getElementById("ai-chat-button").hidden = !user;
   if (!user) return;
   document.querySelector(".profile-copy strong").textContent = user.name;
   document.querySelector(".profile-copy small").textContent = Auth.roleLabel(user.role);
@@ -459,6 +460,8 @@ function closeModal() {
 }
 function modalHeader(title, subtitle = "") { return `<div class="modal-header"><div><h2>${title}</h2>${subtitle ? `<p>${subtitle}</p>` : ""}</div><button class="modal-close" data-close-modal aria-label="Yopish">${icon("x")}</button></div>`; }
 function showLogin() {
+  document.getElementById("ai-chat-panel").hidden = true;
+  document.getElementById("ai-chat-button").hidden = true;
   modalRoot.innerHTML = "";
   authRoot.innerHTML = `<div class="login-screen"><div class="login-shell"><section class="login-brand"><div class="login-brand-mark">FS</div><span class="login-company">FOREVER STUDY CONSULTING</span><h1>Jamoangiz bilan birga,<br>natija sari.</h1><p>Work and Travel va ta’lim konsaltingi uchun xavfsiz CRM ish maydoni.</p><div class="login-benefits"><span>${icon("check-circle")} Umumiy real ma’lumotlar bazasi</span><span>${icon("check-circle")} Har xodimning himoyalangan ish maydoni</span><span>${icon("check-circle")} Administrator uchun to‘liq nazorat</span></div><small class="login-privacy">Ma’lumotlar faqat server va himoyalangan sessiya orqali yuklanadi</small></section><section class="login-panel"><span class="login-eyebrow">CRM HISOBIGA KIRISH</span><h2>Hisobingizga kiring</h2><p>Email yoki telefon va parol orqali xavfsiz sessiya oching.</p><form id="login-form" class="login-form"><div class="field"><label>Email yoki telefon</label><input name="email" type="text" autocomplete="username" required placeholder="Email yoki +998..."></div><div class="field"><label>Parol</label><input name="password" type="password" autocomplete="current-password" required placeholder="Parolingiz"></div><button class="btn btn-primary login-submit" type="submit">Kirish ${icon("arrow-right")}</button></form></div></div></div>`;
   document.body.style.overflow = "hidden";
@@ -481,7 +484,7 @@ async function performLogin(email, password) {
 }
 function openAccountModal() {
   const user = Auth.getUser();
-  openModal(`${modalHeader("Joriy hisob", "Sessiya server tomonidan himoyalangan")}<div class="modal-body"><div class="lead-detail-top">${avatar(user.name, user.role === "admin" ? "avatar-navy" : "avatar-blue", "avatar-lg")}<div><h3>${escapeHtml(user.name)}</h3><p>${escapeHtml(user.email)} · ${Auth.roleLabel(user.role)}</p></div></div><form id="password-form"><h3 class="password-title">Parolni almashtirish</h3><div class="form-grid"><div class="field"><label>Joriy parol</label><input name="currentPassword" type="password" autocomplete="current-password" required></div><div class="field"><label>Yangi parol</label><input name="newPassword" type="password" minlength="10" autocomplete="new-password" required><small>Kamida 10 belgi. Barcha sessiyalar yopiladi.</small></div></div><div class="form-actions"><button class="btn btn-secondary" type="submit">Parolni yangilash</button></div></form><div class="modal-footer"><button class="btn btn-secondary" data-close-modal>Yopish</button><button class="btn btn-danger" data-logout>Hisobdan chiqish</button></div></div>`);
+  openModal(`${modalHeader("Joriy hisob", "Sessiya server tomonidan himoyalangan")}<div class="modal-body"><div class="lead-detail-top">${avatar(user.name, user.role === "admin" ? "avatar-navy" : "avatar-blue", "avatar-lg")}<div><h3>${escapeHtml(user.name)}</h3><p>${escapeHtml(user.email)} · ${Auth.roleLabel(user.role)}</p><p>Qurilma ID: ${escapeHtml(API.deviceId.slice(0, 8))}</p></div></div><form id="password-form"><h3 class="password-title">Parolni almashtirish</h3><div class="form-grid"><div class="field"><label>Joriy parol</label><input name="currentPassword" type="password" autocomplete="current-password" required></div><div class="field"><label>Yangi parol</label><input name="newPassword" type="password" minlength="10" autocomplete="new-password" required><small>Kamida 10 belgi. Barcha sessiyalar yopiladi.</small></div></div><div class="form-actions"><button class="btn btn-secondary" type="submit">Parolni yangilash</button></div></form><div class="modal-footer"><button class="btn btn-secondary" data-close-modal>Yopish</button><button class="btn btn-danger" data-logout>Hisobdan chiqish</button></div></div>`);
 }
 async function logout() {
   await API.logout();
@@ -501,7 +504,7 @@ function openLeadModal(id = null) {
   const selectedOwnerId = Number(lead?.ownerId || (Auth.isAdmin() ? operators[0]?.id || "" : user.operatorId));
   const ownerField = Auth.isAdmin() ? `<select name="ownerId"><option value="">Taqsimlanmagan</option>${operators.map(operator => `<option value="${operator.id}" ${selectedOwnerId === Number(operator.id) ? "selected" : ""}>${escapeHtml(operator.name)}</option>`).join("")}</select>` : `<input value="${escapeHtml(user.name)}" disabled><input type="hidden" name="ownerId" value="${user.operatorId}">`;
   const subtitle = isEdit ? "Murojaat ma’lumotlarini yangilang" : Auth.isAdmin() ? "Leadni istalgan xodimga biriktiring" : "Yangi lead avtomatik ravishda sizga biriktiriladi";
-  openModal(`${modalHeader(isEdit ? "Leadni tahrirlash" : "Yangi lead qo‘shish", subtitle)}<div class="modal-body"><form id="lead-form" data-id="${lead?.id || ""}"><div class="form-grid"><div class="field"><label>Ism va familiya *</label><input name="name" value="${value("name")}" placeholder="Masalan, Jasur Rahimov" required></div><div class="field"><label>Telefon raqam *</label><input name="phone" type="tel" value="${value("phone", "+998 ")}" placeholder="+998 90 123 45 67" required></div><div class="field"><label>Lead manbasi *</label><select name="source">${["Instagram", "Telegram", "Sayt", "Facebook"].map(source => `<option ${lead?.source === source ? "selected" : ""}>${source}</option>`).join("")}</select></div><div class="field"><label>Qiziqtirgan xizmat *</label><input name="service" list="service-options" value="${value("service")}" placeholder="Work and Travel — AQSh" required><datalist id="service-options"><option value="Work and Travel — AQSh"><option value="Work and Travel — hujjatlar"><option value="Koreyada ta’lim"><option value="Koreyada grant"><option value="TOPIK tayyorlash"></datalist></div><div class="field"><label>Lead maqsadi</label><select name="intent"><option value="">Avtomatik aniqlash</option>${intentOptions.map(option => `<option value="${option.key}" ${lead && normalizeIntent(lead.intent) === option.key ? "selected" : ""}>${option.label}</option>`).join("")}</select></div><div class="field"><label>Reklama / video nomi</label><input name="adName" value="${value("adName")}" placeholder="Instagram video yoki reklama nomi"></div><div class="field"><label>Kampaniya</label><input name="campaignName" value="${value("campaignName")}" placeholder="Kampaniya nomi"></div><div class="field"><label>Video havolasi</label><input name="adUrl" type="url" value="${value("adUrl")}" placeholder="https://..."></div><div class="field"><label>Pipeline bosqichi</label><select name="stage">${Object.entries(stageLabels).map(([key, label]) => `<option value="${key}" ${lead?.stage === key ? "selected" : ""}>${label}</option>`).join("")}</select></div><div class="field"><label>Mas’ul operator</label>${ownerField}</div><div class="field"><label>Qayta aloqa sanasi</label><input name="callbackDate" type="date" value="${callback?.date || ""}"></div><div class="field"><label>Qayta aloqa vaqti</label><input name="callbackTime" type="time" value="${callback?.time || ""}"></div><div class="field full"><label>Izoh</label><textarea name="note" placeholder="Suhbat natijasi yoki muhim izoh...">${value("note")}</textarea></div></div><div class="modal-footer"><button type="button" class="btn btn-secondary" data-close-modal>Bekor qilish</button><button type="submit" class="btn btn-primary">${isEdit ? "Saqlash" : "Lead qo‘shish"}</button></div></form></div>`, true);
+  openModal(`${modalHeader(isEdit ? "Leadni tahrirlash" : "Yangi lead qo‘shish", subtitle)}<div class="modal-body"><form id="lead-form" data-id="${lead?.id || ""}"><div class="form-grid"><div class="field"><label>Ism va familiya *</label><input name="name" value="${value("name")}" placeholder="Masalan, Jasur Rahimov" required></div><div class="field"><label>Telefon raqam *</label><input name="phone" type="tel" value="${value("phone", "+998 ")}" placeholder="+998 90 123 45 67" required></div><div class="field"><label>Lead manbasi *</label><select name="source">${["Instagram", "Telegram", "Sayt", "Facebook"].map(source => `<option ${lead?.source === source ? "selected" : ""}>${source}</option>`).join("")}</select></div><div class="field"><label>Qiziqtirgan xizmat *</label><input name="service" list="service-options" value="${value("service")}" placeholder="Work and Travel — AQSh" required><datalist id="service-options"><option value="Work and Travel — AQSh"><option value="Work and Travel — hujjatlar"><option value="Koreyada ta’lim"><option value="Koreyada grant"><option value="TOPIK tayyorlash"></datalist></div><div class="field"><label>Lead maqsadi</label><select name="intent"><option value="">Avtomatik aniqlash</option>${intentOptions.map(option => `<option value="${option.key}" ${lead && normalizeIntent(lead.intent) === option.key ? "selected" : ""}>${option.label}</option>`).join("")}</select></div><div class="field"><label>Reklama / video nomi</label><input name="adName" value="${value("adName")}" placeholder="Instagram video yoki reklama nomi"></div><div class="field"><label>Kampaniya</label><input name="campaignName" value="${value("campaignName")}" placeholder="Kampaniya nomi"></div><div class="field"><label>Video havolasi</label><input name="adUrl" type="url" value="${value("adUrl")}" placeholder="https://..."></div><div class="field"><label>Pipeline bosqichi</label><select name="stage">${Object.entries(stageLabels).map(([key, label]) => `<option value="${key}" ${lead?.stage === key ? "selected" : ""}>${label}</option>`).join("")}</select></div><div class="field"><label>Mas’ul operator</label>${ownerField}</div><div class="field"><label>Qayta aloqa sanasi</label><input name="callbackDate" type="date" value="${callback?.date || ""}"></div><div class="field"><label>Qayta aloqa vaqti</label><input name="callbackTime" type="time" lang="en-GB" step="60" value="${callback?.time || ""}"></div><div class="field full"><label>Izoh</label><textarea name="note" placeholder="Suhbat natijasi yoki muhim izoh...">${value("note")}</textarea></div></div><div class="modal-footer"><button type="button" class="btn btn-secondary" data-close-modal>Bekor qilish</button><button type="submit" class="btn btn-primary">${isEdit ? "Saqlash" : "Lead qo‘shish"}</button></div></form></div>`, true);
 }
 function leadMetadata(lead) {
   const adUrl = lead.adUrl ? `<a href="${escapeHtml(lead.adUrl)}" target="_blank" rel="noopener noreferrer">Videoni ochish ${icon("arrow-right")}</a>` : "Havola kiritilmagan";
@@ -544,10 +547,10 @@ function openFollowupModal(leadId) {
   pendingFollowup = { leadId: lead.id };
   const defaultDate = lead.callback?.date || localISO(daysFromNow(1));
   const defaultTime = lead.callback?.time || "10:00";
-  openModal(`${modalHeader("Qayta aloqa belgilash", `${escapeHtml(lead.name)} uchun sana, vaqt va izoh kiriting`)}<div class="modal-body"><div class="followup-person">${avatar(lead.name, lead.color, "avatar-sm")}<div><strong>${escapeHtml(lead.name)}</strong><small>${escapeHtml(lead.service)} · ${escapeHtml(lead.owner)}</small></div></div><form id="followup-form"><div class="form-grid"><div class="field"><label>Qayta aloqa sanasi *</label><input type="date" name="callbackDate" value="${defaultDate}" required></div><div class="field"><label>Qayta aloqa vaqti *</label><input type="time" name="callbackTime" value="${defaultTime}" required></div><div class="field full"><label>Izoh *</label><textarea name="note" required placeholder="Nima haqida gaplashish kerak?">${escapeHtml(lead.note || "")}</textarea><small>Belgilangan vaqtda ${escapeHtml(lead.owner)}ga modal eslatma chiqadi.</small></div></div><div class="modal-footer"><button type="button" class="btn btn-secondary" data-close-modal>Bekor qilish</button><button type="submit" class="btn btn-primary">${icon("bell")} Eslatmani saqlash</button></div></form></div>`);
+  openModal(`${modalHeader("Qayta aloqa belgilash", `${escapeHtml(lead.name)} uchun sana, vaqt va izoh kiriting`)}<div class="modal-body"><div class="followup-person">${avatar(lead.name, lead.color, "avatar-sm")}<div><strong>${escapeHtml(lead.name)}</strong><small>${escapeHtml(lead.service)} · ${escapeHtml(lead.owner)}</small></div></div><form id="followup-form"><div class="form-grid"><div class="field"><label>Qayta aloqa sanasi *</label><input type="date" name="callbackDate" value="${defaultDate}" required></div><div class="field"><label>Qayta aloqa vaqti *</label><input type="time" lang="en-GB" step="60" name="callbackTime" value="${defaultTime}" required></div><div class="field full"><label>Izoh *</label><textarea name="note" required placeholder="Nima haqida gaplashish kerak?">${escapeHtml(lead.note || "")}</textarea><small>Belgilangan vaqtda ${escapeHtml(lead.owner)}ga modal eslatma chiqadi.</small></div></div><div class="modal-footer"><button type="button" class="btn btn-secondary" data-close-modal>Bekor qilish</button><button type="submit" class="btn btn-primary">${icon("bell")} Eslatmani saqlash</button></div></form></div>`);
 }
 async function checkReminders() {
-  if (document.hidden || !Auth.getUser() || authRoot.innerHTML || modalRoot.innerHTML) return;
+  if (document.hidden || !Auth.getUser() || authRoot.innerHTML || isUserEditing()) return;
   try {
     const { items } = await API.reminders();
     if (!items.length) return;
@@ -635,9 +638,56 @@ function globalSearch(query) {
   panel.classList.add("open");
 }
 
+let aiChatStarted = false;
+function toggleAiChat(open = true) {
+  const panel = document.getElementById("ai-chat-panel");
+  panel.hidden = !open;
+  if (open) {
+    if (!aiChatStarted) {
+      appendAiMessage("assistant", "Salom! Men CRM yordamchisiman. Lead qidiruvi, bugungi leadlar, kechikkan qayta aloqalar, hisobot va keyingi qadam tavsiyasini bera olaman.");
+      aiChatStarted = true;
+    }
+    setTimeout(() => document.getElementById("ai-chat-input").focus(), 30);
+  }
+}
+function appendAiMessage(role, text) {
+  const message = document.createElement("div");
+  message.className = `ai-message ${role}`;
+  message.textContent = text;
+  const messages = document.getElementById("ai-chat-messages");
+  messages.appendChild(message);
+  messages.scrollTop = messages.scrollHeight;
+  return message;
+}
+async function sendAiMessage(message) {
+  const text = String(message || "").trim();
+  if (!text) return;
+  const input = document.getElementById("ai-chat-input");
+  const submit = document.querySelector("#ai-chat-form button[type=submit]");
+  appendAiMessage("user", text);
+  input.value = "";
+  input.disabled = true;
+  submit.disabled = true;
+  const loading = appendAiMessage("assistant loading", "Javob tayyorlanmoqda...");
+  try {
+    const result = await API.chat(text);
+    appendAiMessage("assistant", result.reply);
+  } catch (error) {
+    appendAiMessage("assistant error", error.message || "Yordamchi bilan aloqa xatosi");
+  } finally {
+    loading.remove();
+    input.disabled = false;
+    submit.disabled = false;
+    input.focus();
+  }
+}
 async function handleClick(event) {
   const target = event.target;
   if (target.closest("[data-bootstrap-retry]")) { setLoading(true); await bootstrapApp(); return; }
+  if (target.closest("#ai-chat-button")) { toggleAiChat(true); return; }
+  if (target.closest("[data-ai-close]")) { toggleAiChat(false); return; }
+  const aiPrompt = target.closest("[data-ai-prompt]");
+  if (aiPrompt) { await sendAiMessage(aiPrompt.dataset.aiPrompt); return; }
   if (target.closest("#profile-button")) { openAccountModal(); return; }
   if (target.closest("[data-logout]")) { await logout(); return; }
   const statFilter = target.closest("[data-stat-filter]");
@@ -738,6 +788,7 @@ document.addEventListener("submit", async event => {
   event.preventDefault();
   const form = event.target;
   const data = Object.fromEntries(new FormData(form).entries());
+  if (form.id === "ai-chat-form") { await sendAiMessage(document.getElementById("ai-chat-input").value); return; }
   if (form.id === "login-form") { await performLogin(data.email, data.password); return; }
   if (form.id === "password-form") { await API.changePassword({ currentPassword: data.currentPassword, newPassword: data.newPassword }); Auth.clearSession(); closeModal(); showLogin(); showToast("Parol yangilandi. Yangi parol bilan qaytadan kiring"); return; }
   if (form.id === "admin-unlock-form") {
