@@ -1173,3 +1173,5 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 @container (max-width: 510px) {
   .report-periods .filter-tab { font-size: clamp(7px, 4cqi, 11px); }
 }
+
+.report-periods .filter-tab { min-height: 45px; }
