@@ -15,7 +15,7 @@ try:
 except ZoneInfoNotFoundError:
     APP_TIMEZONE = timezone(timedelta(hours=int(os.getenv("APP_UTC_OFFSET", "5"))))
 SESSION_COOKIE_SECURE = os.getenv("SESSION_COOKIE_SECURE", "true" if APP_ENV == "production" or os.getenv("VERCEL") == "1" else "false").lower() == "true"
-SESSION_TTL_SECONDS = int(os.getenv("SESSION_TTL_SECONDS", 7 * 24 * 60 * 60))
+SESSION_TTL_SECONDS = int(os.getenv("SESSION_TTL_SECONDS", 365 * 24 * 60 * 60))
 WEBHOOK_SECRET = os.getenv("WEBHOOK_SECRET", "")
 ADMIN_EMAIL = os.getenv("ADMIN_EMAIL", "admin@foreverstudy.uz").strip().lower()
 ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "")
