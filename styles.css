@@ -1168,3 +1168,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   .ai-chat-button { left: 12px; bottom: 12px; }
   .ai-chat-panel { left: 12px; bottom: 65px; width: calc(100vw - 24px); max-height: calc(100vh - 90px); }
 }
+
+.report-periods .filter-tab { font-size: 13px; }
+@container (max-width: 510px) {
+  .report-periods .filter-tab { font-size: clamp(7px, 4cqi, 11px); }
+}
