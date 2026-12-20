@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#0b2948">
+  <script src="theme.js?v=1"></script>
   <meta name="description" content="Forever Study Consulting — leadlar, sotuv pipeline'i va qayta aloqalarni boshqarish tizimi.">
   <title>Forever CRM — Leadlarni boshqarish tizimi</title>
   <link rel="icon" type="image/png" sizes="256x256" href="/favicon.png?v=1">
@@ -18,6 +19,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css?v=21">
+  <link rel="stylesheet" href="theme.css?v=1">
 </head>
 <body>
   <div id="loading-screen" class="loading-screen" role="status" aria-live="polite">
@@ -90,6 +92,17 @@
 
     <div class="workspace">
       <header class="topbar">
+        <button type="button" id="theme-switch" class="theme-switch" role="switch" aria-checked="false" aria-label="Tungi rejim">
+          <span class="theme-track" aria-hidden="true">
+            <svg class="icon theme-sun" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="4"/>
+              <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>
+            </svg>
+            <svg class="icon theme-moon" viewBox="0 0 24 24">
+              <path d="M21 13A9.2 9.2 0 0 1 11 3a9.2 9.2 0 1 0 10 10Z"/>
+            </svg>
+          </span>
+        </button>
         <button class="icon-button mobile-menu" id="mobile-menu" aria-label="Menyuni ochish"><svg class="icon"><use href="#i-menu"/></svg></button>
         <div class="global-search">
           <svg class="icon"><use href="#i-search"/></svg>
@@ -121,6 +134,6 @@
   <div class="toast-container" id="toast-container" aria-live="polite"></div>
   <script src="api.js?v=3"></script>
   <script src="auth.js?v=2"></script>
-  <script src="app.js?v=22"></script>
+  <script src="app.js?v=23"></script>
 </body>
 </html>
