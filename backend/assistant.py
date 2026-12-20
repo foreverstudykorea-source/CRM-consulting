@@ -1,3 +1,6 @@
+import json
+import os
+import urllib.request
 from datetime import datetime
 
 from .config import APP_TIMEZONE
@@ -34,7 +37,7 @@ def report_answer(database, user, message):
     return "\n".join(lines)
 
 
-def answer(database, user, message):
+def rule_answer(database, user, message):
     text = message.casefold().strip()
     leads = database.list_leads(user)
     now = datetime.now(APP_TIMEZONE)
@@ -93,3 +96,49 @@ def answer(database, user, message):
         return "Salom! Men CRM yordamchisiman. “Bugungi leadlar”, “Kechikkan qayta aloqalar”, “Haftalik hisobot” yoki lead ismini/telefonini yozing."
 
     return "Savolni aniqroq yozing. Men lead qidiruvi, bugungi leadlar, kechikkan qayta aloqalar, hisobot va keyingi qadam tavsiyasini bera olaman."
+
+
+def gemini_context(database, user):
+    fields = ["id", "name", "phone", "stage", "owner", "service", "source", "intent", "createdAt", "callback"]
+    leads = [{key: lead.get(key) for key in fields} for lead in database.list_leads(user, {"limit": 60})]
+    report = database.report(user, "weekly")
+    return json.dumps({"leads": leads, "weekly_summary": report["summary"]}, ensure_ascii=False)
+
+
+def gemini_answer(database, user, message):
+    api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        return None
+    model = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+    prompt = (
+        "You are Forever CRM assistant. Answer in Uzbek, clearly and concisely. "
+        "Use the supplied CRM JSON only for factual answers about leads, operators, callbacks and reports. "
+        "If the answer is missing from the data, say so honestly. Do not invent leads, dates, statuses or results.\n\n"
+        f"CRM data: {gemini_context(database, user)}\n\nUser question: {message}"
+    )
+    request = urllib.request.Request(
+        f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+        data=json.dumps({
+            "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+            "generationConfig": {"temperature": 0.2, "maxOutputTokens": 700}
+        }).encode("utf-8"),
+        headers={"Content-Type": "application/json", "X-Goog-Api-Key": api_key},
+        method="POST"
+    )
+    with urllib.request.urlopen(request, timeout=30) as response:
+        result = json.loads(response.read())
+    parts = result.get("candidates", [{}])[0].get("content", {}).get("parts", [])
+    text = "\n".join(part.get("text", "") for part in parts).strip()
+    if not text:
+        raise RuntimeError("Gemini bo‘sh javob qaytardi")
+    return text
+
+
+def answer(database, user, message):
+    try:
+        generated = gemini_answer(database, user, message)
+        if generated:
+            return generated
+    except Exception as error:
+        print(f"Gemini xatosi: {type(error).__name__}")
+    return rule_answer(database, user, message)
