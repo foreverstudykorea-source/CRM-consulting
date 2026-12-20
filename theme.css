@@ -86,7 +86,7 @@
   /* Shell, navigation and popovers */
   .loading-screen, .login-screen { background: var(--background); }
   .loading-card, .login-panel h2, .page-title-wrap h1 { color: var(--ink); }
-  .loading-card p, .login-eyebrow, .login-panel > p, .login-privacy, .sidebar-version { color: var(--muted); }
+  .loading-card p, .login-eyebrow, .login-panel > p, .login-privacy { color: var(--muted); }
   .loading-spinner { border-color: var(--line); border-top-color: var(--red); }
   .topbar { background: rgba(25,37,55,.97); }
   .login-shell, .notification-panel, .search-results, .modal {

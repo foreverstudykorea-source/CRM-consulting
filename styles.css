@@ -125,7 +125,6 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .campus-caption { position: absolute; inset: auto 17px 18px; display: flex; flex-direction: column; gap: 4px; text-shadow: 0 2px 6px rgba(0,0,0,.3); }
 .campus-caption span { font-size: 13px; letter-spacing: 2px; opacity: .8; }
 .campus-caption strong { font-size: 17px; font-weight: 600; }
-.sidebar-version { padding: 12px 18px; display: flex; justify-content: space-between; color: #7890a9; background: rgba(4,19,35,.72); font-size: 13px; letter-spacing: 1px; gap: 8px; flex-wrap: wrap; }
 .sidebar-overlay { display: none; }
 .workspace { min-height: 100vh; margin-left: var(--sidebar-width); }
 .topbar {
@@ -1013,7 +1012,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .unlock-note { margin: 0 0 16px; padding: 12px; border: 1px solid #e0e7ef; border-radius: 8px; color: #5f7187; background: #f5f8fb; font-size: 16px; line-height: 1.65; }
 
 /* Allow the larger labels to wrap without losing navigation on short screens. */
-.brand, .side-nav, .sidebar-campus, .sidebar-version { flex-shrink: 0; }
+.brand, .side-nav, .sidebar-campus { flex-shrink: 0; }
 @media (max-width: 1080px) {
   .nav-item { padding-inline: 9px; gap: 8px; }
 }
