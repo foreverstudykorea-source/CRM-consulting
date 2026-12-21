@@ -151,7 +151,7 @@ function sourceRows(items) {
 function pageHead(title, accent, subtitle, actions = "") {
   const backButton = state.view === "dashboard" ? "" : `<button class="btn btn-secondary" data-go-back>${icon("chevron-left")} Orqaga</button>`;
   const aiButton = state.view === "dashboard" ? `<button type="button" class="ai-chat-inline" data-ai-open>${icon("headset")}<span>AI yordamchi</span></button>` : "";
-  return `<div class="page-head"><div class="page-title-wrap">${aiButton}<h1>${title}${accent ? ` <span>${accent}</span>` : ""}</h1>${subtitle ? `<p>${subtitle}</p>` : ""}</div><div class="page-actions">${backButton}${actions}</div></div>`;
+  return `<div class="page-head"><div class="page-title-wrap"><h1>${title}${accent ? ` <span>${accent}</span>` : ""}</h1>${aiButton}${subtitle ? `<p>${subtitle}</p>` : ""}</div><div class="page-actions">${backButton}${actions}</div></div>`;
 }
 function dateButton() { return `<button class="date-button" data-open-date>${icon("calendar")}<span>${dateRangeLabel()}</span>${icon("chevron-down")}</button>`; }
 function newLeadButton() { return `<button class="btn btn-primary" data-open-lead>${icon("plus")} Yangi lead</button>`; }

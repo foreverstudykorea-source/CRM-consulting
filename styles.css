@@ -1195,3 +1195,10 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 @media (max-width: 600px) {
   .ai-chat-inline { min-height: 32px; margin-right: 8px; padding: 0 9px; font-size: 9px; }
 }
+
+.page-title-wrap { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.page-title-wrap h1 { flex: 0 0 auto; }
+.page-title-wrap .ai-chat-inline { margin-right: 0; }
+@media (max-width: 600px) {
+  .page-title-wrap { gap: 7px; }
+}
