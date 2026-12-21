@@ -1175,3 +1175,18 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 }
 
 .report-periods .filter-tab { min-height: 45px; }
+
+.main-content { font-size: 12px; }
+.page-title-wrap h1 { font-size: 26px; }
+.card-title { font-size: 12px; }
+.stat-number { font-size: 22px; }
+.modal-lg { width: min(640px, 100%); }
+.modal-body { padding: 16px 18px; }
+.form-grid { gap: 10px; }
+.field input, .field select, .field textarea { min-height: 36px; padding: 7px 9px; font-size: 10px; font-weight: 400; }
+.btn { min-height: 35px; padding: 0 12px; font-size: 10px; }
+.lead-card { padding: 6px; }
+.callback-row .callback-time { margin-left: auto; }
+.callback-edit { width: 25px; height: 25px; display: inline-grid; place-items: center; border: 1px solid #dce6ef; border-radius: 6px; color: #43779f; background: #f3f8fc; }
+.callback-edit:hover { color: #236da5; border-color: #9bbdd7; background: #e6f1fa; }
+.callback-edit .icon { width: 12px; height: 12px; }
