@@ -145,13 +145,12 @@ function sourceRows(items) {
   const total = Math.max(1, items.length);
   return counts.map(({ source, count }) => {
     const percent = Math.round(count / total * 100);
-    return `<div class="source-row">${sourceIcon(source)}<span class="source-name">${source}</span><span class="source-value">${percent}% <small>(${count})</small></span><div class="source-progress"><span style="width:${percent}%"></span></div></div>`;
+    return `<div class="source-row source-compact" title="${source}: ${count} ta lead">${sourceIcon(source)}<span class="source-value">${percent}%</span></div>`;
   }).join("");
 }
 function pageHead(title, accent, subtitle, actions = "") {
   const backButton = state.view === "dashboard" ? "" : `<button class="btn btn-secondary" data-go-back>${icon("chevron-left")} Orqaga</button>`;
-  const aiButton = state.view === "dashboard" ? `<button type="button" class="ai-chat-inline" data-ai-open>${icon("headset")}<span>AI yordamchi</span></button>` : "";
-  return `<div class="page-head"><div class="page-title-wrap"><h1>${title}${accent ? ` <span>${accent}</span>` : ""}</h1>${aiButton}${subtitle ? `<p>${subtitle}</p>` : ""}</div><div class="page-actions">${backButton}${actions}</div></div>`;
+  return `<div class="page-head"><div class="page-title-wrap"><h1>${title}${accent ? ` <span>${accent}</span>` : ""}</h1>${subtitle ? `<p>${subtitle}</p>` : ""}</div><div class="page-actions">${backButton}${actions}</div></div>`;
 }
 function dateButton() { return `<button class="date-button" data-open-date>${icon("calendar")}<span>${dateRangeLabel()}</span>${icon("chevron-down")}</button>`; }
 function newLeadButton() { return `<button class="btn btn-primary" data-open-lead>${icon("plus")} Yangi lead</button>`; }
@@ -181,9 +180,7 @@ function pipelineBoard(items, full = false) {
     return `<section class="pipeline-column ${stage.className}" data-drop-stage="${stage.key}"><div class="column-head"><strong>${stage.label}</strong><span class="column-badge">${stageLeads.length}</span></div><div class="lead-stack">${visible.map(leadCard).join("")}${stageLeads.length === 0 ? `<div class="empty-state" style="padding:18px 5px;font-size:14px">Leadni shu yerga tashlang</div>` : ""}</div>${!full && stageLeads.length > 3 ? `<button class="column-more" data-open-stage="${stage.key}">+ yana ${stageLeads.length - 3} tani ko‘rish</button>` : ""}</section>`;
   }).join("")}</div>`;
 }
-function modeSwitch() {
-  return `<div class="view-switch"><button class="${state.pipelineMode === "kanban" ? "active" : ""}" data-pipeline-mode="kanban">${icon("grid")} Kanban</button><button class="${state.pipelineMode === "list" ? "active" : ""}" data-pipeline-mode="list">${icon("list")} Ro‘yxat</button></div>`;
-}
+
 function callbackItems() { return scopedLeads().filter(lead => lead.callback).sort((a, b) => new Date(`${a.callback.date}T${a.callback.time}`) - new Date(`${b.callback.date}T${b.callback.time}`)); }
 function todayCallbacks() { return callbackItems().filter(lead => lead.callback.date === localISO(new Date())); }
 function callbackRow(lead, compact = false) {
@@ -228,7 +225,8 @@ function renderDashboard() {
       ${statCard("Shartnoma qilmoqchi", contracts, "+18%", `Umumiydan ${(contracts / Math.max(1, intentItems.length) * 100).toFixed(1)}%`, "file", "stat-amber", "shartnoma")}
       ${statCard("Shartnoma qildi", contracted, "+20%", `Umumiydan ${(contracted / Math.max(1, intentItems.length) * 100).toFixed(1)}%`, "check-circle", "stat-green", "shartnoma-qildi")}
     </div><section class="lead-source-card"><h3 class="card-title">${icon("chart")} Lead manbasi</h3><div class="source-list">${sourceRows(intentItems)}</div></section></div>
-    <section class="pipeline-section"><div class="pipeline-toolbar"><h2 class="pipeline-title">${icon("funnel")} Sotuv pipeline <span>(${intentInfo(state.intentFilter).label})</span></h2>${modeSwitch()}</div>${state.pipelineMode === "kanban" ? pipelineBoard(intentItems) : dashboardList(intentItems)}</section>
+    <section class="pipeline-section"><div class="pipeline-toolbar"><h2 class="pipeline-title">${icon("funnel")} Sotuv pipeline <span>(${intentInfo(state.intentFilter).label})</span></h2>
+</div>${state.pipelineMode === "kanban" ? pipelineBoard(intentItems) : dashboardList(intentItems)}</section>
     <div class="dashboard-bottom">${conversionPanel(intentItems)}<section class="panel"><div class="panel-head"><h3 class="card-title">${icon("list")} So‘nggi leadlar</h3><button class="panel-link" data-view="leads">Barchasini ko‘rish ${icon("arrow-right")}</button></div>${recentTable(intentItems)}</section><section class="panel callback-panel"><div class="panel-head"><h3 class="card-title">${icon("calendar")} Bugungi qayta aloqa <span class="count-pill">${callbacks.filter(lead => !lead.callback.done).length}</span></h3><button class="panel-link" data-view="callbacks">Barchasi</button></div><div class="callback-list">${callbacks.length ? callbacks.slice(0, 4).map(lead => callbackRow(lead, true)).join("") : `<div class="empty-state">${icon("phone")}<strong>Bugungi qayta aloqa yo‘q</strong></div>`}</div></section></div>`;
 }
 function filteredLeads() {
@@ -256,7 +254,8 @@ function renderLeads() {
 function renderPipeline() {
   const items = dateFilteredLeads();
   const intentItems = intentFilteredLeads(items);
-  mainContent.innerHTML = `${pageHead("Sotuv", "pipeline’i", "Leadlarni bosqichlar orasida sudrab o‘tkazing", `${dateButton()}${newLeadButton()}`)}${intentTabs(items)}<section class="pipeline-section full-pipeline" style="margin-top:0"><div class="pipeline-toolbar"><h2 class="pipeline-title">${icon("funnel")} ${intentInfo(state.intentFilter).label} <span>${intentItems.length} ta lead</span></h2>${modeSwitch()}</div>${state.pipelineMode === "kanban" ? pipelineBoard(intentItems, true) : leadsTable(intentItems, 1, false)}</section>`;
+  mainContent.innerHTML = `${pageHead("Sotuv", "pipeline’i", "Leadlarni bosqichlar orasida sudrab o‘tkazing", `${dateButton()}${newLeadButton()}`)}${intentTabs(items)}<section class="pipeline-section full-pipeline" style="margin-top:0"><div class="pipeline-toolbar"><h2 class="pipeline-title">${icon("funnel")} ${intentInfo(state.intentFilter).label} <span>${intentItems.length} ta lead</span></h2>
+</div>${state.pipelineMode === "kanban" ? pipelineBoard(intentItems, true) : leadsTable(intentItems, 1, false)}</section>`;
 }
 function renderCallbacks() {
   const today = localISO(new Date());
