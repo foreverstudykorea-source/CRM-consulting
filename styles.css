@@ -1225,7 +1225,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .source-compact { display: flex; align-items: center; gap: 6px; }
 .source-compact .source-icon { width: 22px; height: 22px; }
 .source-compact .source-value { font-size: 11px; }
-@media (max-width: 1320px) {
+@media (max-width: 1100px) {
   .dashboard-summary { grid-template-columns: 1fr; }
 }
 @media (max-width: 1080px) {
