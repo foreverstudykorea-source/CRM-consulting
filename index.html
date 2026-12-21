@@ -18,8 +18,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=40">
-  <link rel="stylesheet" href="theme.css?v=1">
+  <link rel="stylesheet" href="styles.css?v=41">
+  <link rel="stylesheet" href="theme.css?v=2">
 </head>
 <body>
   <div id="loading-screen" class="loading-screen" role="status" aria-live="polite">
@@ -80,6 +80,7 @@
         <button class="nav-item active" data-view="dashboard"><svg class="icon"><use href="#i-home"/></svg><span>Dashboard</span></button>
         <button class="nav-item" data-view="leads"><svg class="icon"><use href="#i-users"/></svg><span>Leadlar</span><span class="nav-count" id="sidebar-lead-count">0</span></button>
         <button class="nav-item" data-view="pipeline"><svg class="icon"><use href="#i-funnel"/></svg><span>Pipeline</span></button>
+        <button class="nav-item" data-view="students"><svg class="icon"><use href="#i-book"/></svg><span>Faol o‘quvchilar</span></button>
         <button class="nav-item" data-view="callbacks"><svg class="icon"><use href="#i-phone"/></svg><span>Keyingi aloqalar</span><span class="nav-dot"></span></button>
         <button class="nav-item" data-view="operators" data-admin-only><svg class="icon"><use href="#i-headset"/></svg><span>Operatorlar</span></button>
         <button class="nav-item" data-view="reports"><svg class="icon"><use href="#i-chart"/></svg><span>Hisobotlar</span></button>
@@ -91,6 +92,7 @@
 
     <div class="workspace">
       <header class="topbar">
+        <button class="ai-chat-topbar" type="button" data-ai-open aria-label="AI yordamchini ochish"><svg class="icon"><use href="#i-headset"/></svg><span>AI yordamchi</span></button>
         <button type="button" id="theme-switch" class="theme-switch" role="switch" aria-checked="false" aria-label="Tungi rejim">
           <span class="theme-track" aria-hidden="true">
             <svg class="icon theme-sun" viewBox="0 0 24 24">
@@ -110,7 +112,6 @@
           <div class="search-results" id="search-results"></div>
         </div>
         <div class="topbar-actions">
-          <button class="ai-chat-topbar" type="button" data-ai-open aria-label="AI yordamchini ochish"><svg class="icon"><use href="#i-headset"/></svg><span>AI yordamchi</span></button>
           <div class="popover-wrap">
             <button class="icon-button" id="notification-button" aria-label="Bildirishnomalar"><svg class="icon"><use href="#i-bell"/></svg><span class="notification-dot" id="notification-dot"></span></button>
             <div class="notification-panel" id="notification-panel">
@@ -143,8 +144,8 @@
     </div>
     <form id="ai-chat-form" class="ai-chat-form"><input id="ai-chat-input" type="text" maxlength="1000" autocomplete="off" placeholder="Savolingizni yozing..." aria-label="AI yordamchiga savol"><button type="submit" class="btn btn-primary" aria-label="Yuborish"><svg class="icon"><use href="#i-arrow-right"/></svg></button></form>
   </section>
-  <script src="api.js?v=4"></script>
+  <script src="api.js?v=5"></script>
   <script src="auth.js?v=2"></script>
-  <script src="app.js?v=32"></script>
+  <script src="app.js?v=33"></script>
 </body>
 </html>

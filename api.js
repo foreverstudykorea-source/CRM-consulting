@@ -65,6 +65,7 @@
     report: (period, anchor) => request(`/api/reports?period=${encodeURIComponent(period)}${anchor ? `&anchor=${encodeURIComponent(anchor)}` : ""}`),
     exportReportCSV: (period, anchor) => exportCSV(`?period=${encodeURIComponent(period)}${anchor ? `&anchor=${encodeURIComponent(anchor)}` : ""}`),
     reminders: () => request("/api/reminders"),
-    acknowledgeReminder: id => request(`/api/reminders/${id}/ack`, { method: "POST", body: {} })
+    acknowledgeReminder: id => request(`/api/reminders/${id}/ack`, { method: "POST", body: {} }),
+    students: (refresh = false) => request(`/api/students${refresh ? "?refresh=1" : ""}`)
   };
 })();

@@ -16,6 +16,7 @@ from .config import APP_ENV, BASE_DIR, SESSION_COOKIE_SECURE, SESSION_TTL_SECOND
 from .database import AppError, Database
 from .exports import report_csv as build_report_csv
 from .security import clear_session_cookie, constant_time_equal, session_cookie, verify_password
+from .students import get_students
 
 STATIC_FILES = {"index.html", "styles.css", "theme.css", "theme.js", "app.js", "auth.js", "api.js", "favicon.svg", "forever-study.png", "favicon.png", "favicon.ico", "manifest.webmanifest", "sw.js", "offline.html", "pwa-192.png", "pwa-512.png"}
 SECURITY_HEADERS = {
@@ -238,6 +239,12 @@ def bootstrap(request: Request):
     data = database.bootstrap(session["user"])
     data.update({"user": session["account"], "csrfToken": session["csrf"]})
     return json_response(200, data)
+
+
+@app.get("/api/students")
+def active_students(request: Request):
+    session = current_session(request)
+    return json_response(200, get_students(force=request.query_params.get("refresh") == "1"))
 
 
 @app.get("/api/leads")

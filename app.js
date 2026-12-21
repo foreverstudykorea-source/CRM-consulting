@@ -61,6 +61,7 @@ const state = {
   view: "dashboard", pipelineMode: "kanban", leadSearch: "", leadStage: "all", leadSource: "all", leadPage: 1, pageSize: 10,
   callbackFilter: "all", intentFilter: "korea-education", settingsTab: "company", dateRange: { start: localISO(new Date(now.getFullYear(), now.getMonth(), 1)), end: localISO(new Date(now.getFullYear(), now.getMonth() + 1, 0)) },
   notificationsRead: false,
+  studentsData: null, studentsLoading: false, studentsError: null, studentSection: "registration",
   reportPeriod: "weekly", reportAnchor: null, reportData: null, reportLoading: false, reportError: null
 };
 try {
@@ -148,9 +149,9 @@ function sourceRows(items) {
     return `<div class="source-row source-compact" title="${source}: ${count} ta lead">${sourceIcon(source)}<span class="source-value">${percent}%</span></div>`;
   }).join("");
 }
-function pageHead(title, accent, subtitle, actions = "") {
+function pageHead(title, accent, subtitle, actions = "", titleContent = "") {
   const backButton = state.view === "dashboard" ? "" : `<button class="btn btn-secondary" data-go-back>${icon("chevron-left")} Orqaga</button>`;
-  return `<div class="page-head"><div class="page-title-wrap"><h1>${title}${accent ? ` <span>${accent}</span>` : ""}</h1>${subtitle ? `<p>${subtitle}</p>` : ""}</div><div class="page-actions">${backButton}${actions}</div></div>`;
+  return `<div class="page-head"><div class="page-heading-group"><div class="page-title-wrap"><h1>${title}${accent ? ` <span>${accent}</span>` : ""}</h1>${subtitle ? `<p>${subtitle}</p>` : ""}</div>${titleContent}</div><div class="page-actions">${backButton}${actions}</div></div>`;
 }
 function dateButton() { return `<button class="date-button" data-open-date>${icon("calendar")}<span>${dateRangeLabel()}</span>${icon("chevron-down")}</button>`; }
 function newLeadButton() { return `<button class="btn btn-primary" data-open-lead>${icon("plus")} Yangi lead</button>`; }
@@ -216,8 +217,8 @@ function renderDashboard() {
   const contracts = intentItems.filter(lead => lead.stage === "shartnoma").length;
   const contracted = intentItems.filter(lead => lead.stage === "shartnoma-qildi").length;
   const callbacks = intentFilteredLeads(todayCallbacks());
-  mainContent.innerHTML = `${pageHead("Forever", "CRM", "", `${dateButton()}${newLeadButton()}`)}
-    ${intentTabs(items)}<div class="dashboard-summary"><div class="stats-grid">
+  mainContent.innerHTML = `${pageHead("Forever", "CRM", "", `${dateButton()}${newLeadButton()}`, intentTabs(items))}
+    <div class="dashboard-summary"><div class="stats-grid">
       ${statCard("Jami leadlar", intentItems.length, "+12%", "O‘tgan davrga nisbatan", "users", "stat-blue", "all")}
       ${statCard("Bugungi leadlar", todayLeads.length, "+16%", `Kecha: ${intentFilteredLeads(scopedLeads()).filter(lead => localISO(new Date(lead.createdAt)) === localISO(daysFromNow(-1))).length}`, "calendar", "stat-sky", "today")}
       ${statCard("Qiziqdi", interested, "+24%", `Umumiydan ${(interested / Math.max(1, intentItems.length) * 100).toFixed(1)}%`, "fire", "stat-red", "qiziqdi")}
@@ -255,6 +256,54 @@ function renderPipeline() {
   const intentItems = intentFilteredLeads(items);
   mainContent.innerHTML = `${pageHead("Sotuv", "pipeline’i", "Leadlarni bosqichlar orasida sudrab o‘tkazing", `${dateButton()}${newLeadButton()}`)}${intentTabs(items)}<section class="pipeline-section full-pipeline" style="margin-top:0"><div class="pipeline-toolbar"><h2 class="pipeline-title">${icon("funnel")} ${intentInfo(state.intentFilter).label} <span>${intentItems.length} ta lead</span></h2>
 </div>${state.pipelineMode === "kanban" ? pipelineBoard(intentItems) : leadsTable(intentItems, 1, false)}</section>`;
+}
+function currentStudentSection() {
+  const sections = state.studentsData?.sections || [];
+  return sections.find(section => section.key === state.studentSection) || sections[0] || null;
+}
+function studentBoard(items) {
+  const groups = new Map();
+  items.forEach(item => {
+    if (!groups.has(item.group)) groups.set(item.group, []);
+    groups.get(item.group).push(item);
+  });
+  if (!groups.size) return `<div class="panel empty-state">${icon("users")}<strong>Bu bo‘limda ma’lumot yo‘q</strong></div>`;
+  return `<div class="pipeline-board student-board" style="--stage-count:${groups.size}">${Array.from(groups, ([group, students]) => `<section class="pipeline-column student-column"><div class="column-head"><strong title="${escapeHtml(group)}">${escapeHtml(group)}</strong><span class="column-badge">${students.length}</span></div><div class="lead-stack">${students.map(item => `<button type="button" class="student-card" data-student-card="${item.id}"><div class="student-card-head">${avatar(item.name, "avatar-blue", "avatar-sm")}<div><strong>${escapeHtml(item.name)}</strong><span class="student-status">${escapeHtml(item.status)}</span></div>${icon("chevron-right")}</div><div class="student-card-fields">${item.fields.slice(0, 3).map(field => `<div><small>${escapeHtml(field.label)}</small><span title="${escapeHtml(field.value)}">${escapeHtml(field.value)}</span></div>`).join("")}</div></button>`).join("")}</div></section>`).join("")}</div>`;
+}
+function renderStudents() {
+  const sections = state.studentsData?.sections || [];
+  const section = currentStudentSection();
+  if (section) state.studentSection = section.key;
+  const actions = `<button class="btn btn-secondary" data-refresh-students ${state.studentsLoading ? "disabled" : ""}>${icon("bell")} ${state.studentsLoading ? "Yuklanmoqda..." : "Yangilash"}</button>${state.studentsData?.sourceUrl ? `<a class="btn btn-secondary" href="${state.studentsData.sourceUrl}" target="_blank" rel="noopener noreferrer">${icon("globe")} Google Sheets</a>` : ""}`;
+  let content = `<div class="panel empty-state">${icon("users")}<strong>Google Sheets ma’lumotlari yuklanmoqda...</strong></div>`;
+  if (state.studentsError && !state.studentsData) {
+    content = `<div class="panel empty-state">${icon("flag")}<strong>Ma’lumotlarni yuklab bo‘lmadi</strong><p>${escapeHtml(state.studentsError)}</p><button class="btn btn-primary" data-students-retry>Qayta urinib ko‘rish</button></div>`;
+  } else if (state.studentsData && section) {
+    content = `${section.error ? `<div class="student-error">${icon("flag")}<span>${escapeHtml(section.label)} varag‘ini yuklashda xato: ${escapeHtml(section.error)}</span><button class="panel-link" data-students-retry>Qayta yuklash</button></div>` : studentBoard(section.items)}<div class="student-meta"><span>${escapeHtml(section.sheet)} · ${section.items.length} ta yozuv</span><small>Yangilangan: ${formatDate(state.studentsData.fetchedAt, true)}</small></div>`;
+  }
+  mainContent.innerHTML = `${pageHead("Faol", "o‘quvchilar", "Google Sheets’dagi barcha bo‘limlar bir joyda", actions)}
+    ${sections.length ? `<div class="student-section-tabs">${sections.map(item => `<button class="${item.key === state.studentSection ? "active" : ""}" data-student-section="${item.key}"><span>${escapeHtml(item.label)}</span><b>${item.items.length}</b></button>`).join("")}</div>` : ""}${content}`;
+}
+async function loadStudents(force = false) {
+  if (state.studentsLoading) return;
+  state.studentsLoading = true;
+  state.studentsError = null;
+  if (state.view === "students") renderStudents();
+  try {
+    state.studentsData = await API.students(force);
+  } catch (error) {
+    state.studentsError = error?.message || "Google Sheets bilan aloqa xatosi";
+    handleAsyncError(error);
+  } finally {
+    state.studentsLoading = false;
+    if (state.view === "students") renderStudents();
+  }
+}
+function openStudentDetail(id) {
+  const section = (state.studentsData?.sections || []).find(item => item.items.some(student => student.id === id));
+  const student = section?.items.find(item => item.id === id);
+  if (!student) return;
+  openModal(`${modalHeader(student.name, `${section.label} · ${student.status}`)}<div class="modal-body"><div class="detail-grid student-detail-grid">${student.details.map(field => `<div class="detail-item"><small>${escapeHtml(field.label)}</small><strong>${escapeHtml(field.value)}</strong></div>`).join("")}</div></div><div class="modal-footer"><button class="btn btn-secondary" data-close-modal>Yopish</button></div>`, true);
 }
 function renderCallbacks() {
   const today = localISO(new Date());
@@ -394,6 +443,7 @@ function render(preserveScroll = false) {
   if (state.view === "dashboard") renderDashboard();
   if (state.view === "leads") renderLeads();
   if (state.view === "pipeline") renderPipeline();
+  if (state.view === "students") { renderStudents(); if (!state.studentsData && !state.studentsLoading) loadStudents(); }
   if (state.view === "callbacks") renderCallbacks();
   if (state.view === "operators") renderOperators();
   if (state.view === "reports") renderReports();
@@ -693,6 +743,12 @@ async function handleClick(event) {
   if (target.closest("[data-logout]")) { await logout(); return; }
   const statFilter = target.closest("[data-stat-filter]");
   if (statFilter) { openStatLeads(statFilter.dataset.statFilter); return; }
+  if (target.closest("[data-refresh-students]")) { await loadStudents(true); if (!state.studentsError) showToast("Faol o‘quvchilar ma’lumotlari yangilandi"); return; }
+  if (target.closest("[data-students-retry]")) { await loadStudents(true); return; }
+  const studentSectionButton = target.closest("[data-student-section]");
+  if (studentSectionButton) { state.studentSection = studentSectionButton.dataset.studentSection; renderStudents(); return; }
+  const studentCard = target.closest("[data-student-card]");
+  if (studentCard) { openStudentDetail(studentCard.dataset.studentCard); return; }
   if (target.closest("[data-go-back]")) { goBackView(); return; }
   const view = target.closest("[data-view]");
   if (view) { setView(view.dataset.view); return; }

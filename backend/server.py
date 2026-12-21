@@ -13,6 +13,7 @@ from .config import APP_ENV, BASE_DIR, SESSION_COOKIE_SECURE, SESSION_TTL_SECOND
 from .database import AppError, Database
 from .exports import report_csv as build_report_csv
 from .security import clear_session_cookie, constant_time_equal, parse_cookies, session_cookie, verify_password
+from .students import get_students
 
 STATIC_FILES = {"index.html", "styles.css", "theme.css", "theme.js", "app.js", "auth.js", "api.js", "favicon.svg", "forever-study.png", "favicon.png", "favicon.ico", "manifest.webmanifest", "sw.js", "offline.html", "pwa-192.png", "pwa-512.png"}
 
@@ -146,6 +147,9 @@ class CRMHandler(BaseHTTPRequestHandler):
                 data = self.database.bootstrap(session["user"])
                 data.update({"user": session["account"], "csrfToken": session["csrf"]})
                 return self.send_json(200, data)
+            if path == "/api/students" and self.command == "GET":
+                query = parse_qs(parsed.query)
+                return self.send_json(200, get_students(force=query.get("refresh") == ["1"]))
             if path == "/api/leads" and self.command == "GET":
                 filters = {key: values[0] for key, values in parse_qs(parsed.query).items()}
                 return self.send_json(200, {"items": self.database.list_leads(session["user"], filters)})

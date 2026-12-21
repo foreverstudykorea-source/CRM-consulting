@@ -301,14 +301,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 }
 @container (min-width: 580px) { .pipeline-board { --visible-stages: 2; } }
 @container (min-width: 760px) { .pipeline-board { --visible-stages: 3; } }
-@container (min-width: 880px) { .pipeline-board { --visible-stages: 5; } }
-@container (min-width: 1100px) { .pipeline-board { --visible-stages: 6; } }
-@container (min-width: 1320px) { .pipeline-board { --visible-stages: 7; } }
-@container (min-width: 1540px) { .pipeline-board { --visible-stages: 8; } }
-@container (min-width: 1760px) { .pipeline-board { --visible-stages: 9; } }
-@container (min-width: 1980px) { .pipeline-board { --visible-stages: 10; } }
-@container (min-width: 2200px) { .pipeline-board { --visible-stages: 11; } }
-@container (min-width: 2420px) { .pipeline-board { --visible-stages: 12; } }
+@container (min-width: 880px) { .pipeline-board { --visible-stages: 4; } }
 .pipeline-column { min-width: 0; min-height: 264px; padding: 8px; border: 1px solid #e2e8f0; border-radius: 10px; background: #f0f3f7; transition: border .18s, background .18s; }
 .pipeline-column.drag-over { border-color: #5895d3; background: #e7f1fb; }
 .stage-yangi { background: #eff6fd; border-color: #dceafa; }
@@ -1298,3 +1291,65 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .lead-source-card .source-list { display: flex; align-items: center; flex-wrap: nowrap; gap: clamp(8px, 2vw, 18px); }
 .lead-source-card .source-row { flex: 0 0 auto; }
 .lead-source-card .source-row:nth-child(2) { margin-right: auto; }
+
+.page-heading-group { min-width: 0; display: flex; align-items: center; gap: 12px; flex: 1 1 0; }
+.page-heading-group .page-title-wrap { flex: 0 0 auto; }
+.page-heading-group .intent-tabs { width: auto; min-width: 0; margin: 0; display: grid; grid-template-columns: repeat(3, minmax(110px, 1fr)); gap: 6px; flex: 1; }
+.page-heading-group .intent-tab { min-height: 38px; padding: 4px 7px; gap: 5px; }
+.page-heading-group .intent-tab-visual { width: 20px; height: 20px; border-radius: 5px; }
+.page-heading-group .intent-tab-visual .flag-icon { width: 18px; height: 12px; }
+.page-heading-group .intent-tab-visual .icon { width: 13px; height: 13px; }
+.page-heading-group .intent-tab strong { font-size: 10px; line-height: 1.15; }
+.page-heading-group .intent-tab b { min-width: 18px; padding: 2px 3px; font-size: 10px; }
+.page-actions { flex: 0 0 auto; }
+.date-button { height: 35px; min-height: 35px; padding: 4px 9px; gap: 6px; font-size: 13px; }
+.date-button .icon { width: 14px; }
+.btn[data-open-lead] { min-height: 35px; padding: 0 12px; background: #20a66a; box-shadow: 0 4px 10px rgba(32,166,106,.18); font-size: 13px; }
+.btn[data-open-lead]:hover { background: #188555; }
+.lead-source-card .source-list { height: auto; flex-direction: row; flex-wrap: nowrap; gap: 8px; }
+.lead-source-card .source-row { flex: 0 0 auto; }
+.lead-source-card .source-row:nth-child(2) { margin-right: auto; }
+.column-head strong { font-size: 14px; line-height: 1.2; }
+.column-badge { font-size: 12px; }
+.lead-stack { gap: 6px; }
+.lead-card, .full-pipeline .lead-card { padding: 7px; }
+.lead-card .avatar-sm { width: 28px; height: 28px; font-size: 9px; }
+.lead-name, .full-pipeline .lead-name { font-size: 12px; }
+.lead-phone, .full-pipeline .lead-phone, .full-pipeline .lead-service { font-size: 9.5px; }
+.lead-note-button, .full-pipeline .lead-note-button { width: 28px; height: 28px; }
+.lead-note-button .icon { width: 15px; height: 15px; }
+.lead-ad { font-size: 8px; }
+.lead-status { height: 26px; font-size: 9px; }
+.lead-card-footer .lead-time { font-size: 8px; }
+.student-section-tabs { margin: 10px 0; padding-bottom: 3px; display: flex; gap: 7px; overflow-x: auto; scrollbar-width: thin; }
+.student-section-tabs button { min-height: 38px; padding: 6px 10px; display: inline-flex; align-items: center; gap: 8px; flex: 0 0 auto; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: var(--surface); font-size: 12px; }
+.student-section-tabs button.active { border-color: #7da5c7; color: #236da5; background: #eaf3fc; }
+.student-section-tabs b { min-width: 20px; padding: 2px 4px; border-radius: 5px; background: var(--track, #edf3f8); font-size: 11px; text-align: center; }
+.student-board { grid-template-columns: repeat(var(--stage-count), minmax(260px, 1fr)); }
+.student-column { background: var(--raised, #f0f3f7); }
+.student-card { width: 100%; padding: 10px; display: block; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: var(--surface); box-shadow: var(--shadow); text-align: left; transition: border .16s, transform .16s; }
+.student-card:hover { border-color: #7da5c7; transform: translateY(-1px); }
+.student-card-head { display: flex; align-items: center; gap: 8px; }
+.student-card-head .avatar-sm { width: 30px; height: 30px; font-size: 10px; }
+.student-card-head > div { min-width: 0; flex: 1; }
+.student-card-head strong { display: block; overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.student-card-head > .icon { width: 14px; height: 14px; color: var(--muted); }
+.student-status { margin-top: 4px; display: block; overflow: hidden; color: #2879d0; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.student-card-fields { margin-top: 9px; display: grid; gap: 6px; }
+.student-card-fields small, .student-card-fields span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.student-card-fields small { color: var(--muted); font-size: 7px; }
+.student-card-fields span { margin-top: 2px; font-size: 9.5px; }
+.student-meta { margin-top: 10px; display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--muted); font-size: 12px; flex-wrap: wrap; }
+.student-error { margin-bottom: 10px; padding: 10px 12px; display: flex; align-items: center; gap: 8px; border: 1px solid #ead8a9; border-radius: 8px; color: #8c671a; background: #fff8e7; font-size: 13px; }
+.student-error .panel-link { margin-left: auto; }
+.student-detail-grid .detail-item strong { overflow-wrap: anywhere; white-space: pre-wrap; }
+@media (max-width: 900px) {
+  .page-heading-group { flex-basis: 100%; overflow-x: auto; }
+  .page-heading-group .intent-tabs { flex: 1 0 360px; }
+}
+@media (max-width: 600px) {
+  .page-heading-group { gap: 8px; }
+  .page-heading-group .page-title-wrap h1 { font-size: 25px; }
+  .student-board { grid-template-columns: repeat(var(--stage-count), minmax(240px, 1fr)); }
+  .student-error { align-items: flex-start; flex-wrap: wrap; }
+}

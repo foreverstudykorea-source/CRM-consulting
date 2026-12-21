@@ -147,6 +147,9 @@
   .report-periods .filter-tab:not(.active):hover, .stat-lead-row:hover, .account-item:hover,
   .account-item.current { background: var(--raised); border-color: #699bce; }
   .filter-tab.active { color: var(--rose); border-color: #af5060; background: var(--rose-soft); }
+  .student-section-tabs button.active { color: var(--blue); border-color: #699bce; background: var(--blue-soft); }
+  .student-status { color: var(--blue); }
+  .student-card:hover { border-color: #699bce; }
   .checkbox-button:not(.checked) { border-color: #788eab; background: var(--inset); }
   .toggle:not(.on) { background: #566a85; }
   .online-dot { box-shadow: 0 0 0 2px var(--green-soft); }
