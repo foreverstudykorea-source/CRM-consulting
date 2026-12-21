@@ -1249,3 +1249,18 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   .sidebar:not(:hover) .nav-item .icon { margin: 0; }
   .sidebar:not(:hover) .brand-mark { margin: 0; }
 }
+
+.stats-grid { grid-template-columns: repeat(auto-fit,minmax(90px,1fr)); gap: 6px; }
+.stat-card { min-height: 60px; padding: 5px 7px; }
+.stat-title { font-size: 7px; }
+.stat-title .icon { width: 12px; height: 12px; }
+.stat-number { margin-top: 2px; font-size: 16px; }
+.stat-caption, .stat-trend { font-size: 6px; }
+.lead-card { padding: 5px; }
+.lead-card .avatar-sm { width: 22px; height: 22px; font-size: 7px; }
+.lead-name { font-size: 8.5px; }
+.lead-phone { font-size: 7px; }
+.lead-ad { margin-top: 4px; font-size: 6.5px; }
+.lead-card-footer { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 4px; }
+.lead-status { width: 50%; min-width: 0; height: 24px; overflow: hidden; text-overflow: ellipsis; font-size: 7px; }
+.lead-card-footer .lead-time { margin-top: 0; font-size: 6.5px; white-space: nowrap; }
