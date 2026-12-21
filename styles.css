@@ -1294,3 +1294,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .lead-phone, .full-pipeline .lead-phone, .full-pipeline .lead-service { font-size: 7px; }
 .lead-note-button, .full-pipeline .lead-note-button { width: 24px; height: 24px; }
 .lead-note-button .icon { width: 13px; height: 13px; }
+
+.lead-source-card .source-list { display: flex; align-items: center; flex-wrap: nowrap; gap: clamp(8px, 2vw, 18px); }
+.lead-source-card .source-row { flex: 0 0 auto; }
+.lead-source-card .source-row:nth-child(2) { margin-right: auto; }
