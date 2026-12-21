@@ -1264,3 +1264,5 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .lead-card-footer { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 4px; }
 .lead-status { width: 50%; min-width: 0; height: 24px; overflow: hidden; text-overflow: ellipsis; font-size: 7px; }
 .lead-card-footer .lead-time { margin-top: 0; font-size: 6.5px; white-space: nowrap; }
+
+.lead-status { flex: 0 0 50%; }
