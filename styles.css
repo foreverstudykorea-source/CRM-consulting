@@ -1266,3 +1266,9 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .lead-card-footer .lead-time { margin-top: 0; font-size: 6.5px; white-space: nowrap; }
 
 .lead-status { flex: 0 0 50%; }
+
+.stat-card { height: 30px; min-height: 30px; padding: 4px 7px; display: flex; align-items: center; gap: 6px; }
+.stat-title { flex: 1; font-size: 6.5px; line-height: 1.15; }
+.stat-title .icon { width: 12px; height: 12px; }
+.stat-number { margin: 0 0 0 auto; font-size: 14px; line-height: 1; }
+.stat-caption, .stat-trend { display: none; }
