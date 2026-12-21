@@ -173,11 +173,10 @@ function leadCard(lead) {
   const options = Object.entries(stageLabels).map(([key, label]) => `<option class="status-${key}" value="${key}" ${lead.stage === key ? "selected" : ""}>${label}</option>`).join("");
   return `<article class="lead-card" draggable="true" data-lead-drag="${lead.id}" data-lead-card="${lead.id}" role="button" tabindex="0" aria-label="${escapeHtml(lead.name)} haqida batafsil"><div class="lead-card-head">${avatar(lead.name, lead.color, "avatar-sm")}<div class="lead-main"><button class="lead-name" data-lead-detail="${lead.id}">${escapeHtml(lead.name)}</button><div class="lead-phone">${icon("phone")} ${maskPhone(lead.phone)}</div></div><button type="button" class="lead-note-button" data-note-lead="${lead.id}" title="Izoh qoldirish" aria-label="${escapeHtml(lead.name)} uchun izoh qoldirish">${icon("edit")}</button></div>${lead.adName ? `<div class="lead-ad" title="${escapeHtml(lead.adName)}"><span>${escapeHtml(lead.adName)}</span></div>` : ""}<div class="lead-card-footer"><select class="lead-status status-${lead.stage}" data-lead-status="${lead.id}" aria-label="${escapeHtml(lead.name)} statusini o‘zgartirish">${options}</select><div class="lead-time">${relativeTime(lead.createdAt)}</div></div></article>`;
 }
-function pipelineBoard(items, full = false) {
+function pipelineBoard(items) {
   return `<div class="pipeline-board" style="--stage-count:${stages.length}">${stages.map(stage => {
     const stageLeads = items.filter(lead => lead.stage === stage.key).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-    const visible = full ? stageLeads : stageLeads.slice(0, 3);
-    return `<section class="pipeline-column ${stage.className}" data-drop-stage="${stage.key}"><div class="column-head"><strong>${stage.label}</strong><span class="column-badge">${stageLeads.length}</span></div><div class="lead-stack">${visible.map(leadCard).join("")}${stageLeads.length === 0 ? `<div class="empty-state" style="padding:18px 5px;font-size:14px">Leadni shu yerga tashlang</div>` : ""}</div>${!full && stageLeads.length > 3 ? `<button class="column-more" data-open-stage="${stage.key}">+ yana ${stageLeads.length - 3} tani ko‘rish</button>` : ""}</section>`;
+    return `<section class="pipeline-column ${stage.className}" data-drop-stage="${stage.key}"><div class="column-head"><strong title="${stage.label}">${stage.label}</strong><span class="column-badge">${stageLeads.length}</span></div><div class="lead-stack">${stageLeads.map(leadCard).join("")}${stageLeads.length === 0 ? `<div class="empty-state" style="padding:10px 4px;font-size:11px">Leadni shu yerga tashlang</div>` : ""}</div></section>`;
   }).join("")}</div>`;
 }
 
@@ -255,7 +254,7 @@ function renderPipeline() {
   const items = dateFilteredLeads();
   const intentItems = intentFilteredLeads(items);
   mainContent.innerHTML = `${pageHead("Sotuv", "pipeline’i", "Leadlarni bosqichlar orasida sudrab o‘tkazing", `${dateButton()}${newLeadButton()}`)}${intentTabs(items)}<section class="pipeline-section full-pipeline" style="margin-top:0"><div class="pipeline-toolbar"><h2 class="pipeline-title">${icon("funnel")} ${intentInfo(state.intentFilter).label} <span>${intentItems.length} ta lead</span></h2>
-</div>${state.pipelineMode === "kanban" ? pipelineBoard(intentItems, true) : leadsTable(intentItems, 1, false)}</section>`;
+</div>${state.pipelineMode === "kanban" ? pipelineBoard(intentItems) : leadsTable(intentItems, 1, false)}</section>`;
 }
 function renderCallbacks() {
   const today = localISO(new Date());
