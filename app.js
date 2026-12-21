@@ -150,7 +150,8 @@ function sourceRows(items) {
 }
 function pageHead(title, accent, subtitle, actions = "") {
   const backButton = state.view === "dashboard" ? "" : `<button class="btn btn-secondary" data-go-back>${icon("chevron-left")} Orqaga</button>`;
-  return `<div class="page-head"><div class="page-title-wrap"><h1>${title}${accent ? ` <span>${accent}</span>` : ""}</h1>${subtitle ? `<p>${subtitle}</p>` : ""}</div><div class="page-actions">${backButton}${actions}</div></div>`;
+  const aiButton = state.view === "dashboard" ? `<button type="button" class="ai-chat-inline" data-ai-open>${icon("headset")}<span>AI yordamchi</span></button>` : "";
+  return `<div class="page-head"><div class="page-title-wrap">${aiButton}<h1>${title}${accent ? ` <span>${accent}</span>` : ""}</h1>${subtitle ? `<p>${subtitle}</p>` : ""}</div><div class="page-actions">${backButton}${actions}</div></div>`;
 }
 function dateButton() { return `<button class="date-button" data-open-date>${icon("calendar")}<span>${dateRangeLabel()}</span>${icon("chevron-down")}</button>`; }
 function newLeadButton() { return `<button class="btn btn-primary" data-open-lead>${icon("plus")} Yangi lead</button>`; }
@@ -374,7 +375,7 @@ function renderNotifications() {
 }
 function applySettings() {
   const user = Auth.getUser();
-  document.getElementById("ai-chat-button").hidden = !user;
+  document.querySelectorAll("[data-ai-open]").forEach(button => { button.hidden = !user; });
   if (!user) return;
   document.querySelector(".profile-copy strong").textContent = user.name;
   document.querySelector(".profile-copy small").textContent = Auth.roleLabel(user.role);
@@ -461,7 +462,7 @@ function closeModal() {
 function modalHeader(title, subtitle = "") { return `<div class="modal-header"><div><h2>${title}</h2>${subtitle ? `<p>${subtitle}</p>` : ""}</div><button class="modal-close" data-close-modal aria-label="Yopish">${icon("x")}</button></div>`; }
 function showLogin() {
   document.getElementById("ai-chat-panel").hidden = true;
-  document.getElementById("ai-chat-button").hidden = true;
+  document.querySelectorAll("[data-ai-open]").forEach(button => { button.hidden = true; });
   modalRoot.innerHTML = "";
   authRoot.innerHTML = `<div class="login-screen"><div class="login-shell"><section class="login-brand"><div class="login-brand-mark">FS</div><span class="login-company">FOREVER STUDY CONSULTING</span><h1>Jamoangiz bilan birga,<br>natija sari.</h1><p>Work and Travel va ta’lim konsaltingi uchun xavfsiz CRM ish maydoni.</p><div class="login-benefits"><span>${icon("check-circle")} Umumiy real ma’lumotlar bazasi</span><span>${icon("check-circle")} Har xodimning himoyalangan ish maydoni</span><span>${icon("check-circle")} Administrator uchun to‘liq nazorat</span></div><small class="login-privacy">Ma’lumotlar faqat server va himoyalangan sessiya orqali yuklanadi</small></section><section class="login-panel"><span class="login-eyebrow">CRM HISOBIGA KIRISH</span><h2>Hisobingizga kiring</h2><p>Email yoki telefon va parol orqali xavfsiz sessiya oching.</p><form id="login-form" class="login-form"><div class="field"><label>Email yoki telefon</label><input name="email" type="text" autocomplete="username" required placeholder="Email yoki +998..."></div><div class="field"><label>Parol</label><input name="password" type="password" autocomplete="current-password" required placeholder="Parolingiz"></div><button class="btn btn-primary login-submit" type="submit">Kirish ${icon("arrow-right")}</button></form></div></div></div>`;
   document.body.style.overflow = "hidden";
@@ -686,7 +687,7 @@ async function sendAiMessage(message) {
 async function handleClick(event) {
   const target = event.target;
   if (target.closest("[data-bootstrap-retry]")) { setLoading(true); await bootstrapApp(); return; }
-  if (target.closest("#ai-chat-button")) { toggleAiChat(true); return; }
+  if (target.closest("[data-ai-open]")) { toggleAiChat(true); return; }
   if (target.closest("[data-ai-close]")) { toggleAiChat(false); return; }
   const aiPrompt = target.closest("[data-ai-prompt]");
   if (aiPrompt) { await sendAiMessage(aiPrompt.dataset.aiPrompt); return; }

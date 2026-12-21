@@ -1,7 +1,7 @@
-const CACHE_NAME = "forever-crm-v15";
+const CACHE_NAME = "forever-crm-v16";
 const STATIC_ASSETS = [
-  "/", "/index.html", "/styles.css?v=29", "/theme.css?v=1", "/theme.js?v=1",
-  "/app.js?v=28", "/auth.js?v=2", "/api.js?v=4",
+  "/", "/index.html", "/styles.css?v=30", "/theme.css?v=1", "/theme.js?v=1",
+  "/app.js?v=29", "/auth.js?v=2", "/api.js?v=4",
   "/forever-study.png",
   "/favicon.png", "/favicon.ico", "/pwa-192.png", "/pwa-512.png", "/manifest.webmanifest", "/offline.html"
 ];

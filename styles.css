@@ -1144,9 +1144,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   .report-periods .filter-tab { min-height: 32px; font-size: clamp(12px, 4cqi, 16px); }
 }
 
-.ai-chat-button { position: fixed; left: 22px; bottom: 22px; z-index: 160; min-height: 42px; padding: 0 15px; display: inline-flex; align-items: center; gap: 8px; border: 0; border-radius: 22px; color: white; background: #0b2948; box-shadow: 0 8px 24px rgba(11,41,72,.24); font-size: 11px; font-weight: 600; }
-.ai-chat-button .icon { width: 18px; height: 18px; }
-.ai-chat-button[hidden], .ai-chat-panel[hidden] { display: none; }
+.ai-chat-panel[hidden] { display: none; }
 .ai-chat-panel { position: fixed; left: 22px; bottom: 76px; z-index: 180; width: min(390px, calc(100vw - 44px)); max-height: min(650px, calc(100vh - 110px)); display: flex; flex-direction: column; overflow: hidden; border: 1px solid #dce5ee; border-radius: 13px; background: white; box-shadow: 0 20px 60px rgba(14,35,58,.24); }
 .ai-chat-header { padding: 13px 14px; display: flex; align-items: center; justify-content: space-between; color: white; background: #0b2948; }
 .ai-chat-header strong, .ai-chat-header small { display: block; }
@@ -1165,7 +1163,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .ai-chat-form button { min-width: 37px; padding: 0; }
 .ai-chat-form button .icon { width: 16px; }
 @media (max-width: 600px) {
-  .ai-chat-button { left: 12px; bottom: 12px; }
+
   .ai-chat-panel { left: 12px; bottom: 65px; width: calc(100vw - 24px); max-height: calc(100vh - 90px); }
 }
 
@@ -1190,3 +1188,10 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .callback-edit { width: 25px; height: 25px; display: inline-grid; place-items: center; border: 1px solid #dce6ef; border-radius: 6px; color: #43779f; background: #f3f8fc; }
 .callback-edit:hover { color: #236da5; border-color: #9bbdd7; background: #e6f1fa; }
 .callback-edit .icon { width: 12px; height: 12px; }
+
+.ai-chat-inline { min-height: 36px; margin-right: 12px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; border: 0; border-radius: 20px; color: white; background: #0b2948; font-size: 10px; font-weight: 600; }
+.ai-chat-inline .icon { width: 16px; height: 16px; }
+.ai-chat-inline[hidden] { display: none; }
+@media (max-width: 600px) {
+  .ai-chat-inline { min-height: 32px; margin-right: 8px; padding: 0 9px; font-size: 9px; }
+}
