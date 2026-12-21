@@ -302,6 +302,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 @container (min-width: 580px) { .pipeline-board { --visible-stages: 2; } }
 @container (min-width: 760px) { .pipeline-board { --visible-stages: 3; } }
 @container (min-width: 880px) { .pipeline-board { --visible-stages: 4; } }
+@container (min-width: 1100px) { .pipeline-section:not(.full-pipeline) .pipeline-board { --visible-stages: 6; } }
 .pipeline-column { min-width: 0; min-height: 264px; padding: 8px; border: 1px solid #e2e8f0; border-radius: 10px; background: #f0f3f7; transition: border .18s, background .18s; }
 .pipeline-column.drag-over { border-color: #5895d3; background: #e7f1fb; }
 .stage-yangi { background: #eff6fd; border-color: #dceafa; }
