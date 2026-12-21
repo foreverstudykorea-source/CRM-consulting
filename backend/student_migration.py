@@ -236,8 +236,8 @@ def build_report(sources):
     }
 
 
-def write_dry_run(output_dir=None):
-    sources = snapshot_sources()
+def write_dry_run(output_dir=None, sources=None):
+    sources = sources or snapshot_sources()
     report = build_report(sources)
     timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     target = Path(output_dir) if output_dir else DATA_DIR / "backups" / f"student-migration-{timestamp}"
@@ -259,11 +259,17 @@ def write_dry_run(output_dir=None):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=("dry-run", "apply"), nargs="?", default="dry-run")
+    parser.add_argument("command", choices=("dry-run", "apply", "import-ready"), nargs="?", default="dry-run")
     parser.add_argument("--output-dir")
     args = parser.parse_args()
     if args.command == "apply":
         result = apply_student_schema(Database())
+    elif args.command == "import-ready":
+        from .student_importer import import_ready_students
+
+        sources = snapshot_sources()
+        backup = write_dry_run(args.output_dir, sources)
+        result = {"backup": backup, "import": import_ready_students(Database(), sources)}
     else:
         result = write_dry_run(args.output_dir)
     print(json.dumps(result, ensure_ascii=False, indent=2))

@@ -14,6 +14,8 @@ from .database import AppError, Database
 from .exports import report_csv as build_report_csv
 from .security import clear_session_cookie, constant_time_equal, parse_cookies, session_cookie, verify_password
 from .students import get_students
+from .student_api import BASE_PATH as STUDENT_API_PATH, dispatch_student_api
+from .student_files import MAX_FILE_SIZE, download_student_file_sync, upload_student_file
 
 STATIC_FILES = {"index.html", "styles.css", "theme.css", "theme.js", "app.js", "auth.js", "api.js", "favicon.svg", "forever-study.png", "favicon.png", "favicon.ico", "manifest.webmanifest", "sw.js", "offline.html", "pwa-192.png", "pwa-512.png"}
 
@@ -101,6 +103,7 @@ class CRMHandler(BaseHTTPRequestHandler):
     def do_HEAD(self): self.handle_request()
     def do_POST(self): self.handle_request()
     def do_PUT(self): self.handle_request()
+    def do_PATCH(self): self.handle_request()
     def do_DELETE(self): self.handle_request()
 
     def handle_request(self):
@@ -150,6 +153,38 @@ class CRMHandler(BaseHTTPRequestHandler):
             if path == "/api/students" and self.command == "GET":
                 query = parse_qs(parsed.query)
                 return self.send_json(200, get_students(force=query.get("refresh") == ["1"]))
+            if path.startswith("/api/student-files/") and self.command == "GET":
+                file_id = int(path.rsplit("/", 1)[-1])
+                content, metadata = download_student_file_sync(self.database, session, file_id)
+                filename = metadata["originalName"].encode("ascii", "ignore").decode() or "document"
+                return self.send_bytes(200, content, metadata["mimeType"], {
+                    "Content-Disposition": f'attachment; filename="{filename}"',
+                    "Cache-Control": "private, no-store",
+                })
+            if path.startswith(STUDENT_API_PATH) and path.endswith("/files") and self.command == "POST":
+                import asyncio
+
+                self.require_csrf(session)
+                length = int(self.headers.get("Content-Length", "0"))
+                if length > MAX_FILE_SIZE:
+                    raise AppError(413, "Fayl hajmi 10 MB dan oshmasligi kerak")
+                segments = path.strip("/").split("/")
+                if len(segments) != 4 or not segments[2].isdigit():
+                    raise AppError(404, "Student API manzili topilmadi")
+                query = parse_qs(parsed.query)
+                application_id = query.get("applicationId", [None])[0]
+                result = asyncio.run(upload_student_file(
+                    self.database, session, int(segments[2]), query.get("filename", ["document"])[0],
+                    self.rfile.read(length), self.headers.get("Content-Type", "application/octet-stream"),
+                    query.get("category", ["document"])[0], int(application_id) if application_id else None,
+                ))
+                return self.send_json(201, result)
+            if path.startswith(STUDENT_API_PATH):
+                if self.command in ("POST", "PATCH"):
+                    self.require_csrf(session)
+                data = self.read_json() if self.command in ("POST", "PATCH") else None
+                status, payload = dispatch_student_api(self.database, session, self.command, path, parse_qs(parsed.query), data)
+                return self.send_json(status, payload)
             if path == "/api/leads" and self.command == "GET":
                 filters = {key: values[0] for key, values in parse_qs(parsed.query).items()}
                 return self.send_json(200, {"items": self.database.list_leads(session["user"], filters)})
