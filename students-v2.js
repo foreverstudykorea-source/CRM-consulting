@@ -288,7 +288,7 @@
     }
     if (action === "settings") { await openSettings(); return; }
     if (action === "import-ready") {
-      if (!window.confirm("Faqat 27 ta konfliktsiz yozuv import qilinsinmi? Qolgan 191 qator review holatida qoladi.")) return;
+      if (!window.confirm("Faqat joriy Google Sheets’dagi konfliktsiz yozuvlar import qilinsinmi? Qolgan yozuvlar review holatida qoladi.")) return;
       try {
         const result = await api.request("/api/student-records/import-ready", { method: "POST", body: {} });
         showToast(`Import: ${result.import.studentsCreated} ta student, ${result.import.reviewRows} ta review`);
