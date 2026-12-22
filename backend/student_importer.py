@@ -145,7 +145,7 @@ def import_ready_students(database, sources):
                 else:
                     row = record["raw"]["row"]
                     student_uid = next_uid(connection, "STU", "student_uid_counter")
-                    degree = cell(row, 2) if config["kind"] in ("registration", "daewon", "kyungwoon") else ""
+                    degree = cell(row, 2) if config["kind"] in ("registration", "kyungwoon") else ""
                     connection.execute(
                         "INSERT INTO students(student_uid,full_name,phone,degree,overall_stage,created_at,updated_at) VALUES (?,?,?,?,?,?,?)",
                         (student_uid, record["name"], record["phone"], degree, "unknown", timestamp, timestamp),

@@ -2,6 +2,7 @@ from .database import utc_now
 
 MIGRATION_NAME = "student_pipeline_v1"
 V2_MIGRATION_NAME = "student_pipeline_v2"
+V3_MIGRATION_NAME = "student_pipeline_v3"
 STUDENT_TABLES = (
     "students", "student_source_links", "student_import_rows", "student_documents",
     "student_translations", "student_applications", "student_finances", "student_visas",
@@ -335,4 +336,8 @@ def apply_student_schema(database):
         if not connection.execute("SELECT 1 FROM schema_migrations WHERE name = ?", (V2_MIGRATION_NAME,)).fetchone():
             apply_v2(connection, database.postgres)
             applied.append(V2_MIGRATION_NAME)
+        if not connection.execute("SELECT 1 FROM schema_migrations WHERE name = ?", (V3_MIGRATION_NAME,)).fetchone():
+            connection.execute("UPDATE students SET degree = '' WHERE degree = full_name AND id IN (SELECT student_id FROM student_source_links WHERE sheet_name = 'DAEWON')")
+            connection.execute("INSERT INTO schema_migrations(name,applied_at) VALUES (?,?) ON CONFLICT(name) DO NOTHING", (V3_MIGRATION_NAME, utc_now()))
+            applied.append(V3_MIGRATION_NAME)
     return {"applied": bool(applied), "migrations": applied, "tables": [*STUDENT_TABLES, "branches", "universities", "student_notifications"]}
