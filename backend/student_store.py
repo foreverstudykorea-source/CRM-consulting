@@ -8,13 +8,14 @@ from .database import AppError, utc_now
 from .student_importer import next_uid
 
 STUDENT_STAGES = ("contracted", "documents_collecting", "translation_apostille", "university_applications", "accepted", "tuition_fee", "visa_process", "visa_approved", "departed", "unknown")
-STUDENT_FIELDS = {"full_name", "phone", "contract_number", "contract_date", "degree", "intake_season", "intake_year", "note", "active"}
+STUDENT_FIELDS = {"full_name", "phone", "contract_number", "contract_date", "degree", "intake_season", "intake_year", "note", "active", "documents_status", "documents_ready_at", "branch_id"}
 APPLICATION_FIELDS = {
     "university_slot", "university_name", "degree", "major", "application_deadline", "owner_id",
     "registration_status", "registration_submitted_at", "application_number", "document_send_status",
     "sent_at", "tracking_number", "delivered_at", "interview_status", "interview_at", "interview_link",
     "interview_note", "admission_status", "admission_result_at", "admission_letter_file_id",
-    "scholarship_amount", "scholarship_currency",
+    "scholarship_amount", "scholarship_currency", "active", "pipeline_stage", "faculty", "track",
+    "registration_start_at", "application_fee", "contract_amount", "payment_due_at", "interview_timezone", "note",
 }
 SECTION_FIELDS = {
     "documents": ({"document_type", "required", "status", "missing_reason", "deadline", "file_id", "note"}, "student_documents"),
@@ -28,6 +29,7 @@ APPLICATION_FILTERS = {
     "documentSendStatus": "document_send_status",
     "interviewStatus": "interview_status",
     "admissionStatus": "admission_status",
+    "pipelineStage": "pipeline_stage",
 }
 
 
@@ -120,12 +122,17 @@ class StudentStore:
                 if filters.get(key) not in (None, "", "all"):
                     conditions.append(f"s.{column} = ?")
                     parameters.append(filters[key])
+            if filters.get("documentsStatus") == "not_ready":
+                conditions.append("s.documents_status <> 'ready'")
+            elif filters.get("documentsStatus") not in (None, "", "all"):
+                conditions.append("s.documents_status = ?")
+                parameters.append(filters["documentsStatus"])
             if filters.get("university"):
                 conditions.append("EXISTS(SELECT 1 FROM student_applications au WHERE au.student_id = s.id AND LOWER(au.university_name) LIKE ?)")
                 parameters.append(f"%{filters['university'].casefold()}%")
             for key, column in APPLICATION_FILTERS.items():
                 if filters.get(key) not in (None, "", "all"):
-                    conditions.append(f"EXISTS(SELECT 1 FROM student_applications af WHERE af.student_id = s.id AND af.{column} = ?)")
+                    conditions.append(f"EXISTS(SELECT 1 FROM student_applications af WHERE af.student_id = s.id AND af.active = 1 AND af.{column} = ?)")
                     parameters.append(filters[key])
             if filters.get("tuitionFeeStatus") not in (None, "", "all"):
                 conditions.append("EXISTS(SELECT 1 FROM student_finances tf WHERE tf.student_id = s.id AND tf.finance_type = 'tuition' AND tf.status = ?)")
@@ -158,13 +165,13 @@ class StudentStore:
             "total": ("1=1", []),
             "documentsMissing": ("EXISTS(SELECT 1 FROM student_documents md WHERE md.student_id = s.id AND md.required = 1 AND md.status IN ('missing','incomplete'))", []),
             "translationInProgress": ("EXISTS(SELECT 1 FROM student_translations mt WHERE mt.student_id = s.id AND (mt.translation_status IN ('submitted','in_progress') OR mt.apostille_status IN ('submitted','in_progress')))", []),
-            "universityNotSubmitted": ("NOT EXISTS(SELECT 1 FROM student_applications mn WHERE mn.student_id = s.id AND mn.registration_status = 'registration_completed')", []),
-            "registrationCompleted": ("EXISTS(SELECT 1 FROM student_applications mr WHERE mr.student_id = s.id AND mr.registration_status = 'registration_completed')", []),
-            "mailNotSent": ("EXISTS(SELECT 1 FROM student_applications mm WHERE mm.student_id = s.id AND mm.document_send_status IN ('not_sent','ready_to_send'))", []),
-            "interviewWaiting": ("EXISTS(SELECT 1 FROM student_applications mi WHERE mi.student_id = s.id AND mi.interview_status = 'scheduled')", []),
-            "todayInterviews": ("EXISTS(SELECT 1 FROM student_applications mt WHERE mt.student_id = s.id AND substr(mt.interview_at,1,10) = ?)", [today]),
-            "admissionWaiting": ("EXISTS(SELECT 1 FROM student_applications mw WHERE mw.student_id = s.id AND mw.admission_status = 'waiting')", []),
-            "accepted": ("EXISTS(SELECT 1 FROM student_applications ma WHERE ma.student_id = s.id AND ma.admission_status = 'accepted')", []),
+            "universityNotSubmitted": ("NOT EXISTS(SELECT 1 FROM student_applications mn WHERE mn.student_id = s.id AND mn.active = 1 AND mn.registration_status = 'registration_completed')", []),
+            "registrationCompleted": ("EXISTS(SELECT 1 FROM student_applications mr WHERE mr.student_id = s.id AND mr.active = 1 AND mr.registration_status = 'registration_completed')", []),
+            "mailNotSent": ("EXISTS(SELECT 1 FROM student_applications mm WHERE mm.student_id = s.id AND mm.active = 1 AND mm.document_send_status IN ('not_sent','ready_to_send'))", []),
+            "interviewWaiting": ("EXISTS(SELECT 1 FROM student_applications mi WHERE mi.student_id = s.id AND mi.active = 1 AND mi.interview_status = 'scheduled')", []),
+            "todayInterviews": ("EXISTS(SELECT 1 FROM student_applications mt WHERE mt.student_id = s.id AND mt.active = 1 AND substr(mt.interview_at,1,10) = ?)", [today]),
+            "admissionWaiting": ("EXISTS(SELECT 1 FROM student_applications mw WHERE mw.student_id = s.id AND mw.active = 1 AND mw.admission_status = 'waiting')", []),
+            "accepted": ("EXISTS(SELECT 1 FROM student_applications ma WHERE ma.student_id = s.id AND ma.active = 1 AND ma.admission_status = 'accepted')", []),
             "tuitionUnpaid": ("s.selected_application_id IS NOT NULL AND EXISTS(SELECT 1 FROM student_finances mf WHERE mf.student_id = s.id AND mf.finance_type = 'tuition' AND mf.status IN ('invoice_pending','invoice_received','payment_pending','partial'))", []),
             "visaInProgress": ("EXISTS(SELECT 1 FROM student_visas mv WHERE mv.student_id = s.id AND mv.status IN ('collecting_documents','documents_ready','ready_to_submit','submitted','waiting','reapplication'))", []),
             "visaApproved": ("EXISTS(SELECT 1 FROM student_visas mva WHERE mva.student_id = s.id AND mva.status = 'approved')", []),
@@ -202,7 +209,7 @@ class StudentStore:
         translation = connection.execute("SELECT * FROM student_translations WHERE student_id = ?", (student_id,)).fetchone()
         if translation and translation["translation_status"] in ("ready", "not_required") and translation["apostille_status"] in ("ready", "not_required"):
             stage = "university_applications"
-        applications = rows(connection, "SELECT * FROM student_applications WHERE student_id = ?", (student_id,))
+        applications = rows(connection, "SELECT * FROM student_applications WHERE student_id = ? AND active = 1", (student_id,))
         if any(item["admission_status"] == "accepted" for item in applications):
             stage = "accepted"
         if student["selected_application_id"]:
@@ -243,6 +250,8 @@ class StudentStore:
             student_id = connection.execute("SELECT id FROM students WHERE student_uid = ?", (student_uid,)).fetchone()["id"]
             self.activity(connection, student_id, user["id"], "student_created", "student_uid", "", student_uid)
             self.refresh_stage(connection, student_id, user["id"])
+            from .notification_service import sync_student_notifications
+            sync_student_notifications(connection, student_id)
         return self.detail(user, student_id)
 
     def update(self, user, student_id, data):
@@ -256,7 +265,7 @@ class StudentStore:
             if "owner_id" in values and user["role"] != "admin":
                 raise AppError(403, "Mas’ul xodimni faqat administrator o‘zgartiradi")
             if "selected_application_id" in values and values["selected_application_id"]:
-                application = connection.execute("SELECT id,admission_status FROM student_applications WHERE id = ? AND student_id = ?", (values["selected_application_id"], student_id)).fetchone()
+                application = connection.execute("SELECT id,admission_status FROM student_applications WHERE id = ? AND student_id = ? AND active = 1", (values["selected_application_id"], student_id)).fetchone()
                 if not application or application["admission_status"] != "accepted":
                     raise AppError(422, "Yakuniy universitet qabul qilinganlar orasidan tanlanadi")
             if "overall_stage" in values:
@@ -270,6 +279,8 @@ class StudentStore:
             elif values.get("stage_override") in (False, 0, "0"):
                 values["stage_override"] = 0
                 values["stage_override_reason"] = ""
+            if values.get("documents_status") == "ready" and not values.get("documents_ready_at"):
+                values["documents_ready_at"] = current.get("documents_ready_at") or utc_now()
             if not values:
                 return self.detail(user, student_id)
             changed = {key: value for key, value in values.items() if current.get(key) != value}
@@ -279,7 +290,12 @@ class StudentStore:
             connection.execute(f"UPDATE students SET {assignments},version=version+1,updated_at=? WHERE id=?", [*changed.values(), utc_now(), student_id])
             for key, value in changed.items():
                 self.activity(connection, student_id, user["id"], "student_field_updated", key, current.get(key, ""), value)
+            if values.get("documents_status") == "ready":
+                from .student_automation import ensure_university_applications
+                ensure_university_applications(connection, user["id"], student_id)
             self.refresh_stage(connection, student_id, user["id"])
+            from .notification_service import sync_student_notifications
+            sync_student_notifications(connection, student_id)
         return self.detail(user, student_id)
 
     def save_application(self, user, student_id, data, application_id=None):
@@ -301,6 +317,15 @@ class StudentStore:
             if "owner_id" in values and user["role"] != "admin" and values["owner_id"] != user["id"]:
                 raise AppError(403, "Application mas’ulini o‘zingizdan boshqaga biriktira olmaysiz")
             values.pop("version", None)
+            from .student_automation import derive_pipeline_stage, stage_values
+            if "pipeline_stage" in values:
+                mapped = stage_values(values.pop("pipeline_stage"), current or {}, utc_now())
+                mapped.update(values)
+                values = mapped
+            elif current:
+                values["pipeline_stage"] = derive_pipeline_stage({**current, **values})
+            else:
+                values["pipeline_stage"] = derive_pipeline_stage(values)
             if application_id is None:
                 slot = values.get("university_slot")
                 if slot not in (1, 2, 3):
@@ -324,7 +349,12 @@ class StudentStore:
                     connection.execute(f"UPDATE student_applications SET {assignments},version=version+1,updated_at=? WHERE id=?", [*changed.values(), utc_now(), application_id])
                     for key, value in changed.items():
                         self.activity(connection, student_id, user["id"], "application_field_updated", key, current.get(key, ""), value, application_id)
+            if values.get("active") == 0 and student["selected_application_id"] == application_id:
+                connection.execute("UPDATE students SET selected_application_id = NULL,version = version + 1,updated_at = ? WHERE id = ?", (utc_now(), student_id))
+                self.activity(connection, student_id, user["id"], "selected_application_cleared", "selected_application_id", application_id, "")
             self.refresh_stage(connection, student_id, user["id"])
+            from .notification_service import sync_student_notifications
+            sync_student_notifications(connection, student_id)
         return self.detail(user, student_id)
 
     def save_section(self, user, student_id, section, data, record_id=None):
@@ -370,7 +400,12 @@ class StudentStore:
                 connection.execute(f"INSERT INTO {table}({','.join(columns)}) VALUES ({','.join('?' for _ in columns)})", parameters)
                 record_id = connection.execute("SELECT id FROM {} WHERE student_id = ? ORDER BY id DESC LIMIT 1".format(table), (student_id,)).fetchone()["id"]
             self.activity(connection, student_id, user["id"], f"{section}_saved", "data", current or "", json.dumps(values, default=str, ensure_ascii=False))
+            if section == "documents":
+                from .student_automation import sync_documents_state
+                sync_documents_state(connection, user["id"], student_id)
             self.refresh_stage(connection, student_id, user["id"])
+            from .notification_service import sync_student_notifications
+            sync_student_notifications(connection, student_id)
         return self.detail(user, student_id)
 
     def save_task(self, user, student_id, data, task_id=None):
@@ -407,6 +442,8 @@ class StudentStore:
                 connection.execute(f"INSERT INTO student_tasks({','.join(columns)}) VALUES ({','.join('?' for _ in columns)})", parameters)
                 self.activity(connection, student_id, user["id"], "task_created", "title", "", values["title"])
             self.refresh_stage(connection, student_id, user["id"])
+            from .notification_service import sync_student_notifications
+            sync_student_notifications(connection, student_id)
         return self.detail(user, student_id)
 
     def import_review(self, user):

@@ -17,7 +17,7 @@ from .students import get_students
 from .student_api import BASE_PATH as STUDENT_API_PATH, dispatch_student_api
 from .student_files import MAX_FILE_SIZE, download_student_file_sync, upload_student_file
 
-STATIC_FILES = {"index.html", "styles.css", "theme.css", "theme.js", "app.js", "auth.js", "api.js", "favicon.svg", "forever-study.png", "favicon.png", "favicon.ico", "manifest.webmanifest", "sw.js", "offline.html", "pwa-192.png", "pwa-512.png"}
+STATIC_FILES = {"index.html", "styles.css", "theme.css", "theme.js", "app.js", "students-v2.js", "students-v2.css", "auth.js", "api.js", "favicon.svg", "forever-study.png", "favicon.png", "favicon.ico", "manifest.webmanifest", "sw.js", "offline.html", "pwa-192.png", "pwa-512.png"}
 
 
 class CRMHandler(BaseHTTPRequestHandler):
@@ -180,9 +180,9 @@ class CRMHandler(BaseHTTPRequestHandler):
                 ))
                 return self.send_json(201, result)
             if path.startswith(STUDENT_API_PATH):
-                if self.command in ("POST", "PATCH"):
+                if self.command in ("POST", "PATCH", "PUT"):
                     self.require_csrf(session)
-                data = self.read_json() if self.command in ("POST", "PATCH") else None
+                data = self.read_json() if self.command in ("POST", "PATCH", "PUT") else None
                 status, payload = dispatch_student_api(self.database, session, self.command, path, parse_qs(parsed.query), data)
                 return self.send_json(status, payload)
             if path == "/api/leads" and self.command == "GET":

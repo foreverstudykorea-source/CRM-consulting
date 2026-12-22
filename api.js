@@ -13,7 +13,8 @@
   async function request(path, options = {}) {
     const config = { credentials: "same-origin", ...options };
     config.headers = { ...(options.headers || {}) };
-    if (config.body && typeof config.body !== "string" && !(config.body instanceof FormData)) {
+    const isRawBody = config.body instanceof Blob || config.body instanceof ArrayBuffer || ArrayBuffer.isView(config.body);
+    if (config.body && typeof config.body !== "string" && !(config.body instanceof FormData) && !isRawBody) {
       config.headers["Content-Type"] = "application/json";
       config.body = JSON.stringify(config.body);
     }

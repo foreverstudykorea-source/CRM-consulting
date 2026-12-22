@@ -230,6 +230,8 @@ class Database:
                     connection.execute("INSERT INTO users(name,email,password_hash,role,job_title,phone,color,created_at) VALUES (?,?,?,?,?,?,?,?)", ("Abu Abdurrohman", RECOVERY_ADMIN_EMAIL, RECOVERY_ADMIN_PASSWORD_HASH, "admin", "Asosiy administrator", RECOVERY_ADMIN_EMAIL, "avatar-navy", utc_now()))
                 connection.execute("INSERT INTO settings(key,value) VALUES ('recovery_admin_version',?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", (RECOVERY_ADMIN_VERSION,))
             connection.execute("DELETE FROM sessions WHERE expires_at < ?", (utc_timestamp(),))
+        from .student_schema import apply_student_schema
+        apply_student_schema(self)
 
     def _insert_user(self, connection, name, email, password, role, job_title, phone, color):
         statement = "INSERT INTO users(name,email,password_hash,role,job_title,phone,color,created_at) VALUES (?,?,?,?,?,?,?,?)"
@@ -410,6 +412,8 @@ class Database:
                 if callback:
                     callback["done"] = True
             self._upsert_followup(connection, lead_id, callback, created_by or user["id"], values["note"])
+            from .student_automation import sync_student_from_lead
+            sync_student_from_lead(connection, user, lead_id)
             return self._get_lead(connection, user, lead_id)
 
     def update_lead(self, user, lead_id, data):
@@ -448,6 +452,8 @@ class Database:
             else:
                 title, text = "Ma’lumotlar tahrirlandi", "Lead ma’lumotlari yangilandi."
             self._add_activity(connection, lead_id, user["id"], title, text)
+            from .student_automation import sync_student_from_lead
+            sync_student_from_lead(connection, user, lead_id)
             return self._get_lead(connection, user, lead_id)
 
     def delete_lead(self, user, lead_id):

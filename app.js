@@ -270,7 +270,7 @@ function studentBoard(items) {
   if (!groups.size) return `<div class="panel empty-state">${icon("users")}<strong>Bu bo‘limda ma’lumot yo‘q</strong></div>`;
   return `<div class="pipeline-board student-board" style="--stage-count:${groups.size}">${Array.from(groups, ([group, students]) => `<section class="pipeline-column student-column"><div class="column-head"><strong title="${escapeHtml(group)}">${escapeHtml(group)}</strong><span class="column-badge">${students.length}</span></div><div class="lead-stack">${students.map(item => `<button type="button" class="student-card" data-student-card="${item.id}"><div class="student-card-head">${avatar(item.name, "avatar-blue", "avatar-sm")}<div><strong>${escapeHtml(item.name)}</strong><span class="student-status">${escapeHtml(item.status)}</span></div>${icon("chevron-right")}</div><div class="student-card-fields">${item.fields.slice(0, 3).map(field => `<div><small>${escapeHtml(field.label)}</small><span title="${escapeHtml(field.value)}">${escapeHtml(field.value)}</span></div>`).join("")}</div></button>`).join("")}</div></section>`).join("")}</div>`;
 }
-function renderStudents() {
+function renderStudentSources() {
   const sections = state.studentsData?.sections || [];
   const section = currentStudentSection();
   if (section) state.studentSection = section.key;
@@ -283,6 +283,10 @@ function renderStudents() {
   }
   mainContent.innerHTML = `${pageHead("Faol", "o‘quvchilar", "Google Sheets’dagi barcha bo‘limlar bir joyda", actions)}
     ${sections.length ? `<div class="student-section-tabs">${sections.map(item => `<button class="${item.key === state.studentSection ? "active" : ""}" data-student-section="${item.key}"><span>${escapeHtml(item.label)}</span><b>${item.items.length}</b></button>`).join("")}</div>` : ""}${content}`;
+}
+function renderStudents() {
+  if (window.StudentV2) return window.StudentV2.render();
+  return renderStudentSources();
 }
 async function loadStudents(force = false) {
   if (state.studentsLoading) return;
@@ -746,7 +750,7 @@ async function handleClick(event) {
   if (target.closest("[data-refresh-students]")) { await loadStudents(true); if (!state.studentsError) showToast("Faol o‘quvchilar ma’lumotlari yangilandi"); return; }
   if (target.closest("[data-students-retry]")) { await loadStudents(true); return; }
   const studentSectionButton = target.closest("[data-student-section]");
-  if (studentSectionButton) { state.studentSection = studentSectionButton.dataset.studentSection; renderStudents(); return; }
+  if (studentSectionButton) { state.studentSection = studentSectionButton.dataset.studentSection; renderStudentSources(); return; }
   const studentCard = target.closest("[data-student-card]");
   if (studentCard) { openStudentDetail(studentCard.dataset.studentCard); return; }
   if (target.closest("[data-go-back]")) { goBackView(); return; }

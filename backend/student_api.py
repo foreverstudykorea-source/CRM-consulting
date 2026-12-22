@@ -20,8 +20,43 @@ def dispatch_student_api(database, session, method, path, query=None, data=None)
     segments = path[len(BASE_PATH):].strip("/").split("/") if path.startswith(BASE_PATH) else []
     if segments == ["summary"] and method == "GET":
         return 200, store.summary(user)
+    if segments == ["main-board"] and method == "GET":
+        from .student_boards import main_board
+        return 200, main_board(database, user)
+    if segments == ["university-board"] and method == "GET":
+        from .student_boards import university_board
+        return 200, university_board(database, user, query)
+    if segments == ["universities"]:
+        from .student_boards import universities
+        if method == "GET":
+            return 200, universities(database, user)
+        if method == "POST":
+            return 201, universities(database, user, data or {})
+    if segments == ["branches"]:
+        from .student_boards import branches
+        if method == "GET":
+            return 200, branches(database, user)
+        if method == "POST":
+            return 201, branches(database, user, data or {})
+    if segments == ["notification-settings"]:
+        from .notification_service import notification_settings
+        if method == "GET":
+            return 200, notification_settings(database, user)
+        if method in ("PUT", "PATCH"):
+            return 200, notification_settings(database, user, data or {})
     if segments == ["import-review"] and method == "GET":
         return 200, store.import_review(user)
+    if segments == ["import-ready"] and method == "POST":
+        if user["role"] != "admin":
+            raise AppError(403, "Import faqat administrator uchun")
+        from .student_importer import import_ready_students
+        from .student_migration import snapshot_sources, write_dry_run
+        sources = snapshot_sources()
+        backup = write_dry_run(None, sources)
+        return 200, {"backup": backup, "import": import_ready_students(database, sources)}
+    if len(segments) == 3 and segments[0] == "notifications" and segments[1].isdigit() and segments[2] == "complete" and method == "POST":
+        from .notification_service import complete_notification
+        return 200, complete_notification(database, user, int(segments[1]))
     if len(segments) == 1 and segments[0].isdigit():
         student_id = int(segments[0])
         if method == "GET":

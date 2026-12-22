@@ -20,7 +20,7 @@ from .students import get_students
 from .student_api import BASE_PATH as STUDENT_API_PATH, dispatch_student_api
 from .student_files import MAX_FILE_SIZE, download_student_file, upload_student_file
 
-STATIC_FILES = {"index.html", "styles.css", "theme.css", "theme.js", "app.js", "auth.js", "api.js", "favicon.svg", "forever-study.png", "favicon.png", "favicon.ico", "manifest.webmanifest", "sw.js", "offline.html", "pwa-192.png", "pwa-512.png"}
+STATIC_FILES = {"index.html", "styles.css", "theme.css", "theme.js", "app.js", "students-v2.js", "students-v2.css", "auth.js", "api.js", "favicon.svg", "forever-study.png", "favicon.png", "favicon.ico", "manifest.webmanifest", "sw.js", "offline.html", "pwa-192.png", "pwa-512.png"}
 SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
@@ -281,12 +281,12 @@ async def download_student_document(request: Request, file_id: int):
 
 
 @app.api_route(STUDENT_API_PATH, methods=["GET", "POST"])
-@app.api_route(f"{STUDENT_API_PATH}/{{path:path}}", methods=["GET", "POST", "PATCH"])
+@app.api_route(f"{STUDENT_API_PATH}/{{path:path}}", methods=["GET", "POST", "PATCH", "PUT"])
 async def student_records(request: Request, path: str = ""):
     session = current_session(request)
     if request.method != "GET":
         require_csrf(request, session)
-    data = await read_json(request) if request.method in ("POST", "PATCH") else None
+    data = await read_json(request) if request.method in ("POST", "PATCH", "PUT") else None
     api_path = STUDENT_API_PATH + (f"/{path}" if path else "")
     status, payload = dispatch_student_api(database, session, request.method, api_path, parse_qs(request.url.query), data)
     return json_response(status, payload)
