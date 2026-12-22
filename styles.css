@@ -1310,18 +1310,18 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .lead-source-card .source-list { height: auto; flex-direction: row; flex-wrap: nowrap; gap: 8px; }
 .lead-source-card .source-row { flex: 0 0 auto; }
 .lead-source-card .source-row:nth-child(2) { margin-right: auto; }
-.column-head strong { font-size: 14px; line-height: 1.2; }
-.column-badge { font-size: 12px; }
-.lead-stack { gap: 6px; }
-.lead-card, .full-pipeline .lead-card { padding: 7px; }
-.lead-card .avatar-sm { width: 28px; height: 28px; font-size: 9px; }
-.lead-name, .full-pipeline .lead-name { font-size: 12px; }
-.lead-phone, .full-pipeline .lead-phone, .full-pipeline .lead-service { font-size: 9.5px; }
-.lead-note-button, .full-pipeline .lead-note-button { width: 28px; height: 28px; }
-.lead-note-button .icon { width: 15px; height: 15px; }
-.lead-ad { font-size: 8px; }
-.lead-status { height: 26px; font-size: 9px; }
-.lead-card-footer .lead-time { font-size: 8px; }
+.column-head strong { font-size: 16px; line-height: 1.2; }
+.column-badge { font-size: 13px; }
+.lead-stack { gap: 8px; }
+.lead-card, .full-pipeline .lead-card { padding: 9px; }
+.lead-card .avatar-sm { width: 32px; height: 32px; font-size: 11px; }
+.lead-name, .full-pipeline .lead-name { font-size: 14px; }
+.lead-phone, .full-pipeline .lead-phone, .full-pipeline .lead-service { font-size: 11.5px; }
+.lead-note-button, .full-pipeline .lead-note-button { width: 30px; height: 30px; }
+.lead-note-button .icon { width: 16px; height: 16px; }
+.lead-ad { font-size: 10px; }
+.lead-status { height: 30px; font-size: 11px; }
+.lead-card-footer .lead-time { font-size: 9.5px; }
 .student-section-tabs { margin: 10px 0; padding-bottom: 3px; display: flex; gap: 7px; overflow-x: auto; scrollbar-width: thin; }
 .student-section-tabs button { min-height: 38px; padding: 6px 10px; display: inline-flex; align-items: center; gap: 8px; flex: 0 0 auto; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: var(--surface); font-size: 12px; }
 .student-section-tabs button.active { border-color: #7da5c7; color: #236da5; background: #eaf3fc; }
