@@ -1354,3 +1354,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   .student-board { grid-template-columns: repeat(var(--stage-count), minmax(240px, 1fr)); }
   .student-error { align-items: flex-start; flex-wrap: wrap; }
 }
+
+.lead-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
+.lead-phone > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stat-title > span, .stat-caption { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.page-heading-group .intent-tab strong { white-space: nowrap; }
