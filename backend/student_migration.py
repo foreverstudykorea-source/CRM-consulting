@@ -3,6 +3,7 @@ import csv
 import hashlib
 import io
 import json
+import os
 import re
 import unicodedata
 from collections import Counter, defaultdict
@@ -240,7 +241,7 @@ def write_dry_run(output_dir=None, sources=None):
     sources = sources or snapshot_sources()
     report = build_report(sources)
     timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    target = Path(output_dir) if output_dir else DATA_DIR / "backups" / f"student-migration-{timestamp}"
+    target = Path(output_dir) if output_dir else (Path("/tmp") / f"student-migration-{timestamp}" if os.getenv("VERCEL") else DATA_DIR / "backups" / f"student-migration-{timestamp}")
     target.mkdir(parents=True, exist_ok=True)
     snapshot = {
         "generatedAt": report["generatedAt"],

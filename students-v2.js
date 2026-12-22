@@ -90,7 +90,7 @@
     const main = v2.main;
     const newStudents = main.students.filter(student => student.documentsStatus !== "ready");
     const readyStudents = main.students.filter(student => student.documentsStatus === "ready");
-    const actions = `<button class="btn btn-secondary" data-v2="table">Jadval</button><button class="btn btn-secondary" data-v2="settings">${icon("settings")} Eslatmalar</button><button class="btn btn-secondary" data-v2="sources">${icon("globe")} Sheets manbalari</button><button class="btn btn-primary" data-v2="refresh">${icon("bell")} Yangilash</button>`;
+    const actions = `<button class="btn btn-secondary" data-v2="table">Jadval</button>${window.ForeverAuth.isAdmin() ? `<button class="btn btn-secondary" data-v2="import-ready">${icon("download")} Import</button>` : ""}<button class="btn btn-secondary" data-v2="settings">${icon("settings")} Eslatmalar</button><button class="btn btn-secondary" data-v2="sources">${icon("globe")} Sheets manbalari</button><button class="btn btn-primary" data-v2="refresh">${icon("bell")} Yangilash</button>`;
     document.getElementById("main-content").innerHTML = `${pageHead("Faol", "o‘quvchilar", "Student Management Pipeline", actions)}${statCards(main.summary)}
       <div class="v2-main-grid">
         <section class="v2-main-column new"><div class="v2-column-title"><h2>Yangi o‘quvchilar</h2><span>${newStudents.length}</span></div><div class="v2-column-scroll">${newStudents.map(student => studentCard(student, appsFor(main, student.id), false)).join("") || `<div class="v2-empty">Yangi o‘quvchi yo‘q</div>`}</div></section>
@@ -287,6 +287,15 @@
       return;
     }
     if (action === "settings") { await openSettings(); return; }
+    if (action === "import-ready") {
+      if (!window.confirm("Faqat 27 ta konfliktsiz yozuv import qilinsinmi? Qolgan 191 qator review holatida qoladi.")) return;
+      try {
+        const result = await api.request("/api/student-records/import-ready", { method: "POST", body: {} });
+        showToast(`Import: ${result.import.studentsCreated} ta student, ${result.import.reviewRows} ta review`);
+        await loadMain();
+      } catch (error) { showToast(error.message, "error"); }
+      return;
+    }
     if (action === "clear-filters") { v2.filters = {}; v2.view === "university" ? await loadUniversity() : await loadTable(); return; }
     if (action === "metric") {
       const metric = trigger.dataset.metric;
