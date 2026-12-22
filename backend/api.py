@@ -287,7 +287,12 @@ async def student_records(request: Request, path: str = ""):
     if request.method != "GET":
         require_csrf(request, session)
     data = await read_json(request) if request.method in ("POST", "PATCH", "PUT") else None
-    api_path = STUDENT_API_PATH + (f"/{path}" if path else "")
+    if not path or path == "student-records":
+        api_path = STUDENT_API_PATH
+    elif path.startswith(STUDENT_API_PATH):
+        api_path = path
+    else:
+        api_path = f"{STUDENT_API_PATH}/{path}"
     status, payload = dispatch_student_api(database, session, request.method, api_path, parse_qs(request.url.query), data)
     return json_response(status, payload)
 

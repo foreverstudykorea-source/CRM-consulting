@@ -80,4 +80,4 @@ def dispatch_student_api(database, session, method, path, query=None, data=None)
             return 200, store.save_task(user, student_id, data or {}, int(segments[2]))
     if len(segments) == 4 and segments[0].isdigit() and segments[1] == "sections" and segments[3].isdigit() and method == "PATCH":
         return 200, store.save_section(user, int(segments[0]), segments[2], data or {}, int(segments[3]))
-    raise AppError(404, f"Student API manzili topilmadi: {method} {path}")
+    raise AppError(404, "Student API manzili topilmadi")
