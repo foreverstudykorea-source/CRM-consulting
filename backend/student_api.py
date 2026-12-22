@@ -9,6 +9,7 @@ def query_values(query):
 
 
 def dispatch_student_api(database, session, method, path, query=None, data=None):
+    path = path.rstrip("/") or "/"
     store = StudentStore(database)
     user = session["user"]
     query = query_values(query or {})
