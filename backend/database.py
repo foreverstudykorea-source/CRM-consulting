@@ -1,4 +1,5 @@
 import json
+import re
 import sqlite3
 from datetime import datetime, timedelta, timezone
 
@@ -241,10 +242,16 @@ class Database:
         return cursor.lastrowid
 
     def _phone(self, phone):
-        normalized = "".join(character for character in str(phone or "") if character.isdigit())
-        if not 9 <= len(normalized) <= 15:
-            raise AppError(422, "Telefon raqam 9–15 ta raqamdan iborat bo‘lishi kerak")
-        return normalized
+        text = str(phone or "").strip()
+        normalized = "".join(character for character in text if character.isdigit())
+        if normalized:
+            return normalized
+        match = re.search(r"@([A-Za-z][A-Za-z0-9_]{2,31})|t\.me/([A-Za-z][A-Za-z0-9_]{2,31})|(?:tgdan|telegram)\s+([A-Za-z][A-Za-z0-9_]{2,31})", text, re.IGNORECASE)
+        if match:
+            return "@" + next(value for value in match.groups() if value).lower()
+        if re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{2,31}", text):
+            return f"@{text.lower()}"
+        raise AppError(422, "Telefon raqam yoki Telegram username kiriting")
 
     def _account(self, row):
         admin = row["role"] == "admin"
