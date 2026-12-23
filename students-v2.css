@@ -143,3 +143,7 @@
 .v2-doc-select { min-width: 0; max-width: 78%; min-height: 28px; padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px; color: var(--ink); background: var(--surface); font-size: 11px; }
 .v2-student-card[draggable="true"] { cursor: grab; }
 .v2-student-card:active { cursor: grabbing; }
+
+.v2-save-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.v2-save-status { color: #258557; font-size: 14px; font-weight: 600; }
+.v2-save-status.error { color: #d94854; }

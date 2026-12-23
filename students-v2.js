@@ -196,7 +196,7 @@
 
   function generalTab(profile) {
     const student = profile.student;
-    return `<form class="v2-form" data-form="student"><input type="hidden" name="version" value="${student.version}"><div class="v2-form-grid">${input("fullName", "Ism-sharif", student.fullName)}${input("phone", "Telefon", student.phone)}${input("contractNumber", "Shartnoma raqami", student.contractNumber)}${input("contractDate", "Shartnoma sanasi", student.contractDate, "date")}${input("degree", "Degree", student.degree, "text", ["", "Language Course", "Bachelor", "Master", "PhD", "Vocational"])}</div><button class="btn btn-primary" type="submit">Saqlash</button></form>`;
+    return `<form id="v2-student-form" class="v2-form" data-form="student"><input type="hidden" name="version" value="${student.version}"><div class="v2-form-grid">${input("fullName", "Ism-sharif", student.fullName)}${input("phone", "Telefon", student.phone)}${input("contractNumber", "Shartnoma raqami", student.contractNumber)}${input("contractDate", "Shartnoma sanasi", student.contractDate, "date")}${input("degree", "Degree", student.degree, "text", ["", "Language Course", "Bachelor", "Master", "PhD", "Vocational"])}</div><div class="v2-save-actions"><button class="btn btn-primary" type="button" data-v2="save-student">Saqlash</button><span class="v2-save-status" data-v2-save-status></span></div></form>`;
   }
 
   function documentsTab(profile) {
@@ -260,6 +260,32 @@
     return values;
   }
 
+  async function saveStudentForm() {
+    const form = document.getElementById("v2-student-form");
+    if (!form || !v2.profile) return;
+    const status = form.querySelector("[data-v2-save-status]");
+    const button = form.querySelector('[data-v2="save-student"]');
+    button.disabled = true;
+    status.classList.remove("error");
+    status.textContent = "Saqlanmoqda...";
+    try {
+      const values = formValues(form);
+      const latest = await api.request(`/api/student-records/${v2.profile.student.id}`);
+      values.version = latest.student.version;
+      const saved = await api.request(`/api/student-records/${v2.profile.student.id}`, { method: "PATCH", body: values });
+      v2.profile.student = saved.student;
+      form.elements.version.value = saved.student.version;
+      status.textContent = "Saqlandi";
+      showToast("Ma’lumotlar saqlandi");
+    } catch (error) {
+      status.classList.add("error");
+      status.textContent = error.message || "Saqlashda xato";
+      showToast(error.message || "Saqlashda xato", "error");
+    } finally {
+      button.disabled = false;
+    }
+  }
+
   async function refreshProfile() {
     if (v2.profile) await openStudent(v2.profile.student.id, v2.profileTab);
   }
@@ -287,6 +313,7 @@
       return;
     }
     if (action === "settings") { await openSettings(); return; }
+    if (action === "save-student") { await saveStudentForm(); return; }
     if (action === "import-ready") {
       if (!window.confirm("Faqat joriy Google Sheets’dagi konfliktsiz yozuvlar import qilinsinmi? Qolgan yozuvlar review holatida qoladi.")) return;
       try {
@@ -369,9 +396,8 @@
         return;
       }
       if (kind === "student") {
-        const latest = await api.request(`/api/student-records/${v2.profile.student.id}`);
-        values.version = latest.student.version;
-        await api.request(`/api/student-records/${v2.profile.student.id}`, { method: "PATCH", body: values });
+        await saveStudentForm();
+        return;
       } else if (kind === "application") {
         await api.request(`/api/student-records/${v2.profile.student.id}/applications/${form.dataset.applicationId}`, { method: "PATCH", body: values });
       } else if (kind === "document") {
