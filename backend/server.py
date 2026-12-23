@@ -14,6 +14,7 @@ from .database import AppError, Database
 from .exports import report_csv as build_report_csv
 from .security import clear_session_cookie, constant_time_equal, parse_cookies, session_cookie, verify_password
 from .students import get_students
+from .sheets_sync import sync_lead_sheet, sync_status
 from .student_api import BASE_PATH as STUDENT_API_PATH, dispatch_student_api
 from .student_files import MAX_FILE_SIZE, download_student_file_sync, upload_student_file
 
@@ -134,6 +135,12 @@ class CRMHandler(BaseHTTPRequestHandler):
                 if len(message) > 1000:
                     raise AppError(422, "Savol 1000 belgidan oshmasligi kerak")
                 return self.send_json(200, {"reply": assistant_answer(self.database, session["user"], message)})
+            if path == "/api/integrations/sheets/status" and self.command == "GET":
+                return self.send_json(200, sync_status(self.database))
+            if path == "/api/integrations/sheets/sync" and self.command == "POST":
+                self.require_csrf(session)
+                query = parse_qs(parsed.query)
+                return self.send_json(200, sync_lead_sheet(self.database, force=query.get("force") == ["1"]))
             if path == "/api/auth/me" and self.command == "GET":
                 return self.send_json(200, {"user": session["account"], "csrfToken": session["csrf"], "deviceId": session["deviceId"]})
             if path == "/api/auth/change-password" and self.command == "POST":

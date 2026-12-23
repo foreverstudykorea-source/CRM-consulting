@@ -569,7 +569,7 @@ class Database:
             self._get_lead(connection, user, lead_id)
             connection.execute("UPDATE follow_ups SET reminded_at = ? WHERE lead_id = ? AND done = 0 AND reminded_at IS NULL", (utc_now(), lead_id))
 
-    def import_sheet_rows(self, rows, admin):
+    def import_sheet_rows(self, rows, admin, check_phone=True):
         imported, duplicates, errors = [], [], []
         for index, row in enumerate(rows):
             try:
@@ -585,17 +585,30 @@ class Database:
                     if not owner or owner["role"] != "employee":
                         raise AppError(422, "owner_email bo‘yicha xodim topilmadi")
                     owner_id = owner["id"]
+                owner_name = str(row.get("owner_name") or "").strip()
+                if owner_name and not owner_id:
+                    with self.connect() as connection:
+                        owner = connection.execute("SELECT id FROM users WHERE LOWER(name) = LOWER(?) AND role = 'employee' AND active = 1 ORDER BY id LIMIT 1", (owner_name,)).fetchone()
+                        if owner:
+                            owner_id = owner["id"]
                 source_map = {"ig": "Instagram", "instagram": "Instagram", "tg": "Telegram", "telegram": "Telegram", "fb": "Facebook", "facebook": "Facebook"}
                 source_key = str(row.get("source", "Sayt")).strip().lower()
+                stage = row.get("stage") if row.get("stage") in STAGES else "yangi"
+                note = str(row.get("note", ""))
+                if stage == "qayta-aloqa":
+                    stage = "yangi"
+                    note = f"{note}\nSheet statusi: Qayta aloqa" if note else "Sheet statusi: Qayta aloqa"
+                if owner_name and not owner_id and owner_name.casefold() not in note.casefold():
+                    note = f"{note}\nOperator: {owner_name}" if note else f"Operator: {owner_name}"
                 data = {
                     "name": row.get("name"), "phone": row.get("phone"), "source": source_map.get(source_key, "Sayt"),
-                    "service": row.get("service") or row.get("form_name") or "Konsultatsiya", "stage": "yangi", "note": row.get("note", ""), "ownerId": owner_id,
+                    "service": row.get("service") or row.get("form_name") or "Konsultatsiya", "stage": stage, "note": note, "ownerId": owner_id,
                     "ad_id": row.get("ad_id", ""), "ad_name": row.get("ad_name", ""), "adset_id": row.get("adset_id", ""), "adset_name": row.get("adset_name", ""),
                     "campaign_id": row.get("campaign_id", ""), "campaign_name": row.get("campaign_name", ""), "form_id": row.get("form_id", ""), "form_name": row.get("form_name", ""),
                     "platform": source_key, "is_organic": row.get("is_organic"), "ad_url": row.get("ad_url", ""), "intent": row.get("intent") or classify_intent(row)
                 }
                 with self.connect() as connection:
-                    if connection.execute("SELECT 1 FROM leads WHERE phone_normalized = ? AND source = ?", (self._phone(data["phone"]), data["source"])).fetchone():
+                    if check_phone and connection.execute("SELECT 1 FROM leads WHERE phone_normalized = ? AND source = ?", (self._phone(data["phone"]), data["source"])).fetchone():
                         duplicates.append(external_id)
                         continue
                 lead = self.create_lead(admin, data, external_id=external_id, created_at=external_datetime(row.get("created_time")), created_by=owner_id or admin["id"])

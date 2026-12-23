@@ -29,7 +29,7 @@
   const errorView = error => `<div class="panel empty-state"><strong>Ma’lumotlarni yuklab bo‘lmadi</strong><p>${esc(error?.message || error)}</p><button class="btn btn-primary" data-v2="refresh">Qayta urinish</button></div>`;
 
   function loadingView() {
-    document.getElementById("main-content").innerHTML = `<div class="panel empty-state"><strong>Faol o‘quvchilar yuklanmoqda...</strong></div>`;
+    document.getElementById("main-content").innerHTML = `<div class="panel v2-silent-loading" aria-hidden="true"></div>`;
   }
 
   function statCards(summary) {
@@ -46,10 +46,12 @@
 
   function studentCard(student, applications, ready) {
     const badges = applications.map(application => `<span class="v2-slot-badge stage-${application.pipelineStage}" title="University ${application.universitySlot}: ${esc(application.universityName || "Universitet tanlanmagan")}">U${application.universitySlot}</span>`).join("");
-    return `<article class="v2-student-card" data-v2="open-student" data-student-id="${student.id}">
+    const docOptions = [["collecting", "Hujjat yig‘ilmoqda"], ["translating", "Tarjima qilinmoqda"], ["apostille", "Apostil qilinmoqda"], ["ready", "Hujjatlari tayyor"]];
+    const currentDocStatus = student.documentsStatus === "ready" ? "ready" : ["collecting", "translating", "apostille"].includes(student.documentsStatus) ? student.documentsStatus : "collecting";
+    return `<article class="v2-student-card" draggable="true" data-student-drag="${student.id}" data-v2="open-student" data-student-id="${student.id}">
       <div class="v2-card-top"><div><strong>${esc(student.fullName)}</strong><small>${esc(student.phone || "Telefon kiritilmagan")}</small></div><span class="v2-edit">${icon("edit")}</span></div>
       <div class="v2-card-grid">${field("Ta’lim", student.degree)}${field("Intake", intakeText(student))}${field(ready ? "Tayyor sana" : "Shartnoma", dateText(ready ? student.documentsReadyAt : student.contractDate))}${field("Mas’ul", student.ownerName)}</div>
-      <div class="v2-card-bottom"><span class="v2-doc-status ${student.documentsStatus}">${ready ? "Hujjatlari tayyor" : esc(student.documentsStatus || "unknown")}</span><span class="v2-slots">${badges}</span></div>
+      <div class="v2-card-bottom"><select class="v2-doc-select" data-v2-doc-status data-student-id="${student.id}" aria-label="Hujjatlar holati">${docOptions.map(([value, label]) => `<option value="${value}" ${currentDocStatus === value ? "selected" : ""}>${label}</option>`).join("")}</select><span class="v2-slots">${badges}</span></div>
     </article>`;
   }
 
@@ -93,24 +95,23 @@
     const actions = `<button class="btn btn-secondary" data-v2="table">Jadval</button>${window.ForeverAuth.isAdmin() ? `<button class="btn btn-secondary" data-v2="import-ready">${icon("download")} Import</button>` : ""}<button class="btn btn-secondary" data-v2="settings">${icon("settings")} Eslatmalar</button><button class="btn btn-secondary" data-v2="sources">${icon("globe")} Sheets manbalari</button><button class="btn btn-primary" data-v2="refresh">${icon("bell")} Yangilash</button>`;
     document.getElementById("main-content").innerHTML = `${pageHead("Faol", "o‘quvchilar", "Student Management Pipeline", actions)}${statCards(main.summary)}
       <div class="v2-main-grid">
-        <section class="v2-main-column new"><div class="v2-column-title"><h2>Yangi o‘quvchilar</h2><span>${newStudents.length}</span></div><div class="v2-column-scroll">${newStudents.map(student => studentCard(student, appsFor(main, student.id), false)).join("") || `<div class="v2-empty">Yangi o‘quvchi yo‘q</div>`}</div></section>
-        <section class="v2-main-column ready"><div class="v2-column-title"><h2>Hujjatlari tayyor</h2><span>${readyStudents.length}</span></div><div class="v2-column-scroll">${readyStudents.map(student => studentCard(student, appsFor(main, student.id), true)).join("") || `<div class="v2-empty">Hujjatlari tayyor o‘quvchi yo‘q</div>`}</div></section>
+        <section class="v2-main-column new" data-student-drop="collecting"><div class="v2-column-title"><h2>Yangi o‘quvchilar</h2><span>${newStudents.length}</span></div><div class="v2-column-scroll">${newStudents.map(student => studentCard(student, appsFor(main, student.id), false)).join("") || `<div class="v2-empty">Yangi o‘quvchi yo‘q</div>`}</div></section>
+        <section class="v2-main-column ready" data-student-drop="ready"><div class="v2-column-title"><h2>Hujjatlari tayyor</h2><span>${readyStudents.length}</span></div><div class="v2-column-scroll">${readyStudents.map(student => studentCard(student, appsFor(main, student.id), true)).join("") || `<div class="v2-empty">Hujjatlari tayyor o‘quvchi yo‘q</div>`}</div></section>
         <section class="v2-main-column notifications"><div class="v2-column-title"><h2>Bildirishnomalar</h2><span>${main.notifications.length}</span></div><div class="v2-column-scroll">${main.notifications.map(notificationCard).join("") || `<div class="v2-empty">Faol vazifa yo‘q</div>`}</div></section>
       </div>
       <div class="v2-university-nav">${main.slots.map(slot => `<button data-v2="slot" data-slot="${slot.slot}"><span>${icon("book")}</span><strong>University ${slot.slot}</strong><small>${slot.applications} ta ariza · ${slot.openNotifications} ta vazifa</small>${icon("arrow-right")}</button>`).join("")}</div>
       ${invoiceBoard()}`;
   }
 
-  async function loadMain() {
-    if (v2.loading) return;
+  async function loadMain(silent = false) {
+    if (v2.loading && !silent) return;
     v2.loading = true;
-    loadingView();
     try {
       v2.main = await api.request("/api/student-records/main-board");
       v2.view = "main";
       mainView();
     } catch (error) {
-      document.getElementById("main-content").innerHTML = errorView(error);
+      if (!v2.main && !silent) document.getElementById("main-content").innerHTML = errorView(error);
     } finally {
       v2.loading = false;
     }
@@ -195,8 +196,7 @@
 
   function generalTab(profile) {
     const student = profile.student;
-    const accepted = profile.applications.filter(application => application.admissionStatus === "accepted" && application.active);
-    return `<form class="v2-form" data-form="student"><input type="hidden" name="version" value="${student.version}"><div class="v2-form-grid">${input("fullName", "Ism-sharif", student.fullName)}${input("phone", "Telefon", student.phone)}${input("contractNumber", "Shartnoma raqami", student.contractNumber)}${input("contractDate", "Shartnoma sanasi", student.contractDate, "date")}${input("degree", "Degree", student.degree, "text", ["", "Language Course", "Bachelor", "Master", "PhD", "Vocational"])}${input("intakeSeason", "Intake", student.intakeSeason, "text", ["", "Spring", "Fall"])}${input("intakeYear", "Intake yili", student.intakeYear, "number")}${input("ownerId", "Mas’ul xodim", student.ownerId, "text", ["", ...operators.map(operator => operator.id)])}${input("branchId", "Filial", student.branchId, "text", ["", ...v2.branches.map(branch => branch.id)])}${input("documentsStatus", "Hujjatlar holati", student.documentsStatus, "text", ["unknown", "collecting", "translating", "apostille", "ready"])}${input("selectedApplicationId", "Yakuniy universitet", student.selectedApplicationId, "text", ["", ...accepted.map(application => application.id)])}</div><button class="btn btn-primary" type="submit">Saqlash</button></form><form class="v2-inline-form" data-form="branch"><input name="name" placeholder="Yangi filial nomi"><button class="btn btn-secondary" type="submit">Filial qo‘shish</button></form>`;
+    return `<form class="v2-form" data-form="student"><input type="hidden" name="version" value="${student.version}"><div class="v2-form-grid">${input("fullName", "Ism-sharif", student.fullName)}${input("phone", "Telefon", student.phone)}${input("contractNumber", "Shartnoma raqami", student.contractNumber)}${input("contractDate", "Shartnoma sanasi", student.contractDate, "date")}${input("degree", "Degree", student.degree, "text", ["", "Language Course", "Bachelor", "Master", "PhD", "Vocational"])}</div><button class="btn btn-primary" type="submit">Saqlash</button></form>`;
   }
 
   function documentsTab(profile) {
@@ -273,7 +273,7 @@
 
   document.addEventListener("click", async event => {
     const trigger = event.target.closest("[data-v2]");
-    if (!trigger) return;
+    if (!trigger || event.target.closest("select")) return;
     const action = trigger.dataset.v2;
     if (action === "main") { v2.view = "main"; await loadMain(); return; }
     if (action === "sources") { v2.view = "sources"; if (!state.studentsData && !state.studentsLoading) await loadStudents(); renderStudentSources(); return; }
@@ -319,6 +319,14 @@
   });
 
   document.addEventListener("change", async event => {
+    if (event.target.matches("[data-v2-doc-status]")) {
+      try {
+        await api.request(`/api/student-records/${event.target.dataset.studentId}`, { method: "PATCH", body: { documentsStatus: event.target.value } });
+        showToast("Hujjatlar holati yangilandi");
+        await loadMain(true);
+      } catch (error) { showToast(error.message, "error"); }
+      return;
+    }
     if (event.target.matches("[data-v2-stage]")) {
       const select = event.target;
       try {
@@ -361,6 +369,8 @@
         return;
       }
       if (kind === "student") {
+        const latest = await api.request(`/api/student-records/${v2.profile.student.id}`);
+        values.version = latest.student.version;
         await api.request(`/api/student-records/${v2.profile.student.id}`, { method: "PATCH", body: values });
       } else if (kind === "application") {
         await api.request(`/api/student-records/${v2.profile.student.id}/applications/${form.dataset.applicationId}`, { method: "PATCH", body: values });
@@ -397,16 +407,35 @@
   });
 
   let draggedApplication = null;
+  let draggedStudentId = null;
   document.addEventListener("dragstart", event => {
+    if (event.target.closest("select,button")) { event.preventDefault(); return; }
+    const studentCardElement = event.target.closest("[data-student-drag]");
+    if (studentCardElement) {
+      draggedStudentId = Number(studentCardElement.dataset.studentDrag);
+      event.dataTransfer.effectAllowed = "move";
+      return;
+    }
     const card = event.target.closest(".v2-application-card");
     if (!card) return;
     draggedApplication = { id: Number(card.dataset.applicationId), studentId: Number(card.dataset.studentId) };
     event.dataTransfer.effectAllowed = "move";
   });
   document.addEventListener("dragover", event => {
-    if (event.target.closest(".v2-kanban-column[data-drop-stage]")) event.preventDefault();
+    if (event.target.closest(".v2-kanban-column[data-drop-stage], [data-student-drop]")) event.preventDefault();
   });
   document.addEventListener("drop", async event => {
+    const studentColumn = event.target.closest("[data-student-drop]");
+    if (studentColumn && draggedStudentId) {
+      event.preventDefault();
+      try {
+        await api.request(`/api/student-records/${draggedStudentId}`, { method: "PATCH", body: { documentsStatus: studentColumn.dataset.studentDrop } });
+        showToast("O‘quvchi holati yangilandi");
+        await loadMain(true);
+      } catch (error) { showToast(error.message, "error"); }
+      draggedStudentId = null;
+      return;
+    }
     const column = event.target.closest(".v2-kanban-column[data-drop-stage]");
     if (!column || !draggedApplication) return;
     event.preventDefault();
@@ -417,7 +446,7 @@
     } catch (error) { showToast(error.message, "error"); }
     draggedApplication = null;
   });
-  document.addEventListener("dragend", () => { draggedApplication = null; });
+  document.addEventListener("dragend", () => { draggedApplication = null; draggedStudentId = null; });
 
   async function ensureCatalogs() {
     if (!api.user || v2.universities.length || v2.branches.length) return;
@@ -435,7 +464,13 @@
       if (v2.view === "sources") return renderStudentSources();
       if (v2.view === "university") return loadUniversity();
       if (v2.view === "table") return loadTable();
+      if (v2.main) { mainView(); return; }
       return loadMain();
     }
   };
+  setInterval(() => {
+    if (!api.user) return;
+    if (v2.view === "main") loadMain(true);
+    else if (v2.view === "sources") loadStudents(false);
+  }, 5 * 60 * 1000);
 })();

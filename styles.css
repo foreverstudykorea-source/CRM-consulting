@@ -1359,3 +1359,6 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .lead-phone > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stat-title > span, .stat-caption { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .page-heading-group .intent-tab strong { white-space: nowrap; }
+
+.pipeline-section .pipeline-column { min-height: 190px; }
+.pipeline-section .lead-stack { min-height: 110px; flex: 1; }

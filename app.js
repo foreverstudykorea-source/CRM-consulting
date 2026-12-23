@@ -275,7 +275,7 @@ function renderStudentSources() {
   const section = currentStudentSection();
   if (section) state.studentSection = section.key;
   const actions = `<button class="btn btn-secondary" data-refresh-students ${state.studentsLoading ? "disabled" : ""}>${icon("bell")} ${state.studentsLoading ? "Yuklanmoqda..." : "Yangilash"}</button>${state.studentsData?.sourceUrl ? `<a class="btn btn-secondary" href="${state.studentsData.sourceUrl}" target="_blank" rel="noopener noreferrer">${icon("globe")} Google Sheets</a>` : ""}`;
-  let content = `<div class="panel empty-state">${icon("users")}<strong>Google Sheets ma’lumotlari yuklanmoqda...</strong></div>`;
+  let content = `<div class="panel v2-silent-loading" aria-hidden="true"></div>`;
   if (state.studentsError && !state.studentsData) {
     content = `<div class="panel empty-state">${icon("flag")}<strong>Ma’lumotlarni yuklab bo‘lmadi</strong><p>${escapeHtml(state.studentsError)}</p><button class="btn btn-primary" data-students-retry>Qayta urinib ko‘rish</button></div>`;
   } else if (state.studentsData && section) {
@@ -979,12 +979,43 @@ setInterval(async () => {
 }, 20000);
 window.addEventListener("unhandledrejection", event => { event.preventDefault(); handleAsyncError(event.reason); });
 
+let sheetsSyncPromise = null;
+let lastSheetsErrorCount = -1;
+async function syncLeadsFromSheets(force = false) {
+  if (sheetsSyncPromise) return sheetsSyncPromise;
+  sheetsSyncPromise = (async () => {
+    try {
+      const result = await API.request(`/api/integrations/sheets/sync${force ? "?force=1" : ""}`, { method: "POST", body: {} });
+      if (result.errors && Auth.isAdmin() && result.errors !== lastSheetsErrorCount) {
+        showToast(`Sheets sync: ${result.errors} qator telefon formati sababli o‘tkazilmadi`, "error");
+      }
+      lastSheetsErrorCount = result.errors || 0;
+      if (result.imported > 0) {
+        await reloadData();
+        if (!modalRoot.innerHTML && !isUserEditing()) render(true);
+      }
+      return result;
+    } catch (error) {
+      if (Auth.isAdmin() && lastSheetsErrorCount !== -2) {
+        lastSheetsErrorCount = -2;
+        showToast(error.message || "Sheets sync xatosi", "error");
+      }
+      return null;
+    } finally {
+      sheetsSyncPromise = null;
+    }
+  })();
+  return sheetsSyncPromise;
+}
+
 async function bootstrapApp() {
   try {
     await API.loadConfig();
     await API.me();
     await reloadData();
     render();
+    setTimeout(() => syncLeadsFromSheets(true), 800);
+    setInterval(() => syncLeadsFromSheets(false), 5 * 60 * 1000);
   } catch (error) {
     if (error.status === 401) { Auth.clearSession(); leads = []; operators = []; showLogin(); return; }
     mainContent.innerHTML = `<div class="panel empty-state"><strong>Server bilan aloqa yo‘q</strong><p>${escapeHtml(error.message || "Backend ishga tushirilmagan")}</p><button class="btn btn-primary" style="margin-top:15px" data-bootstrap-retry>Qayta urinib ko‘rish</button></div>`;
