@@ -158,11 +158,10 @@
   function universityView() {
     const board = v2.board;
     const actions = `<button class="btn btn-secondary" data-v2="main">${icon("chevron-left")} Dashboard</button><button class="btn btn-primary" data-v2="refresh">${icon("bell")} Yangilash</button>`;
-    const visibleStages = universityStages.filter(stage => board.items.some(item => item.pipelineStage === stage));
-    const content = visibleStages.length ? `<div class="v2-kanban v2-university-board">${visibleStages.map(stage => {
+    const content = `<div class="v2-kanban v2-university-board">${universityStages.map(stage => {
       const items = board.items.filter(item => item.pipelineStage === stage);
-      return `<section class="v2-kanban-column stage-${stage}" data-drop-stage="${stage}"><h3>${stageLabels[stage]}<span>${items.length}</span></h3><div class="v2-column-scroll">${items.map(applicationCard).join("")}</div></section>`;
-    }).join("")}</div>` : `<div class="panel empty-state">Ariza yo‘q</div>`;
+      return `<section class="v2-kanban-column stage-${stage}" data-drop-stage="${stage}"><h3>${stageLabels[stage]}<span>${items.length}</span></h3><div class="v2-column-scroll">${items.map(applicationCard).join("") || `<div class="v2-empty">Ariza yo‘q</div>`}</div></section>`;
+    }).join("")}</div>`;
     document.getElementById("main-content").innerHTML = `${pageHead(`University ${v2.slot}`, "", `${board.total} ta faol ariza`, actions)}<div class="v2-slot-switch">${[1, 2, 3].map(slot => `<button class="${slot === v2.slot ? "active" : ""}" data-v2="slot" data-slot="${slot}">University ${slot}</button>`).join("")}</div>${filterForm(true)}${content}`;
   }
 
