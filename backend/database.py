@@ -580,13 +580,15 @@ class Database:
 
     def import_sheet_rows(self, rows, admin, check_phone=True):
         imported, duplicates, errors = [], [], []
+        with self.connect() as connection:
+            existing_ids = {row["external_id"] for row in connection.execute("SELECT external_id FROM leads WHERE external_id IS NOT NULL").fetchall()}
+            owner_ids = {row["name"].casefold(): row["id"] for row in connection.execute("SELECT id,name FROM users WHERE role = 'employee' AND active = 1").fetchall()}
         for index, row in enumerate(rows):
             try:
                 external_id = required_text(row.get("external_id") or row.get("row_id"), f"{index + 1}-qator external_id", 120)
-                with self.connect() as connection:
-                    if connection.execute("SELECT 1 FROM leads WHERE external_id = ?", (external_id,)).fetchone():
-                        duplicates.append(external_id)
-                        continue
+                if external_id in existing_ids:
+                    duplicates.append(external_id)
+                    continue
                 owner_email = str(row.get("owner_email") or "").lower()
                 owner_id = None
                 if owner_email:
@@ -596,10 +598,7 @@ class Database:
                     owner_id = owner["id"]
                 owner_name = str(row.get("owner_name") or "").strip()
                 if owner_name and not owner_id:
-                    with self.connect() as connection:
-                        owner = connection.execute("SELECT id FROM users WHERE LOWER(name) = LOWER(?) AND role = 'employee' AND active = 1 ORDER BY id LIMIT 1", (owner_name,)).fetchone()
-                        if owner:
-                            owner_id = owner["id"]
+                    owner_id = owner_ids.get(owner_name.casefold())
                 source_map = {"ig": "Instagram", "instagram": "Instagram", "tg": "Telegram", "telegram": "Telegram", "fb": "Facebook", "facebook": "Facebook"}
                 source_key = str(row.get("source", "Sayt")).strip().lower()
                 stage = row.get("stage") if row.get("stage") in STAGES else "yangi"
@@ -621,6 +620,7 @@ class Database:
                         duplicates.append(external_id)
                         continue
                 lead = self.create_lead(admin, data, external_id=external_id, created_at=external_datetime(row.get("created_time")), created_by=owner_id or admin["id"])
+                existing_ids.add(external_id)
                 imported.append({"external_id": external_id, "id": lead["id"]})
             except AppError as error:
                 errors.append({"row": index + 1, "message": error.message})
