@@ -147,3 +147,36 @@
 .v2-save-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .v2-save-status { color: #258557; font-size: 14px; font-weight: 600; }
 .v2-save-status.error { color: #d94854; }
+
+.v2-main-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.v2-main-column { min-height: 220px; }
+.v2-column-scroll { max-height: 470px; }
+.v2-student-card { padding: 9px; }
+.v2-student-card .v2-card-top strong { font-size: 18px; line-height: 1.25; }
+.v2-student-card .v2-card-top small { font-size: 14px; overflow-wrap: anywhere; }
+.v2-student-card .v2-card-bottom { margin-top: 8px; display: grid; gap: 7px; }
+.v2-doc-select { width: 100%; max-width: 100%; font-size: 13px; }
+.v2-slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.v2-slot-status { min-width: 0; padding: 4px 3px; display: grid; gap: 1px; border-radius: 5px; text-align: center; }
+.v2-slot-status strong { font-size: 12px; }
+.v2-slot-status small { overflow: hidden; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.v2-slot-status.sent { color: #237a4e; background: #def3e7; }
+.v2-slot-status.pending { color: #63778c; background: #eaf0f6; }
+.v2-main-column.universities { background: #f3f0fa; border-color: #e2dcf1; }
+.v2-university-nav { margin: 0; grid-template-columns: 1fr; gap: 7px; }
+.v2-university-nav button { min-width: 0; padding: 9px 8px; gap: 7px; }
+.v2-university-nav button > span { width: 28px; height: 28px; flex: none; }
+.v2-university-nav strong { flex: none; font-size: 17px; }
+.v2-university-nav small { min-width: 0; font-size: 13px; line-height: 1.25; }
+.v2-task-create h3 { margin: 0 0 10px; font-size: 19px; }
+.v2-task-create .v2-form-grid { grid-template-columns: 2fr 1fr; }
+:root[data-theme="dark"] .v2-main-column.universities { background: #141f30; border-color: var(--line); }
+:root[data-theme="dark"] .v2-slot-status.sent { color: #78d69c; background: #173c2a; }
+:root[data-theme="dark"] .v2-slot-status.pending { color: #a9b8ca; background: #233248; }
+@media (max-width: 1200px) {
+  .v2-main-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 900px) {
+  .v2-main-grid { grid-template-columns: 1fr; }
+  .v2-task-create .v2-form-grid { grid-template-columns: 1fr; }
+}

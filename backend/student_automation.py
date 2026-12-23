@@ -84,13 +84,13 @@ def ensure_university_applications(connection, actor_id, student_id):
     created = 0
     timestamp = utc_now()
     for slot in (1, 2, 3):
-        if connection.execute("SELECT 1 FROM student_applications WHERE student_id = ? AND university_slot = ?", (student_id, slot)).fetchone():
-            continue
         application_uid = next_uid(connection, "APP", "student_application_uid_counter")
-        connection.execute(
-            "INSERT INTO student_applications(application_uid,student_id,university_slot,degree,owner_id,registration_status,pipeline_stage,active,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+        cursor = connection.execute(
+            "INSERT INTO student_applications(application_uid,student_id,university_slot,degree,owner_id,registration_status,pipeline_stage,active,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT(student_id,university_slot) DO NOTHING",
             (application_uid, student_id, slot, student["degree"], student["owner_id"], "registration_required", "registration_required", 1, timestamp, timestamp),
         )
+        if cursor.rowcount == 0:
+            continue
         application_id = connection.execute("SELECT id FROM student_applications WHERE application_uid = ?", (application_uid,)).fetchone()["id"]
         connection.execute(
             "INSERT INTO student_activities(student_id,application_id,actor_id,action,new_value,source,created_at) VALUES (?,?,?,?,?,?,?)",

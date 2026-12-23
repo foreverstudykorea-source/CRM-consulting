@@ -298,6 +298,48 @@ class StudentStore:
             sync_student_notifications(connection, student_id)
         return self.detail(user, student_id)
 
+    def update_workflow(self, user, student_id, data):
+        status = str(data.get("status") or "")
+        allowed = {"ready", "registration_required", "u1_registered", "u2_registered", "u3_registered"}
+        if status not in allowed:
+            raise AppError(422, "O‘quvchi holati noto‘g‘ri")
+        with self.database.connect() as connection:
+            if not self.database.postgres:
+                connection.execute("BEGIN IMMEDIATE")
+            student = self.current(connection, user, student_id)
+            timestamp = utc_now()
+            student_changes = {}
+            if student["documents_status"] != "ready":
+                student_changes["documents_status"] = "ready"
+            if not student["documents_ready_at"]:
+                student_changes["documents_ready_at"] = timestamp
+            if student_changes:
+                assignments = ",".join(f"{key} = ?" for key in student_changes)
+                connection.execute(f"UPDATE students SET {assignments},version=version+1,updated_at=? WHERE id=?", [*student_changes.values(), timestamp, student_id])
+                for key, value in student_changes.items():
+                    self.activity(connection, student_id, user["id"], "student_field_updated", key, student.get(key, ""), value)
+            from .student_automation import ensure_university_applications
+            ensure_university_applications(connection, user["id"], student_id)
+            if status.startswith("u") and status.endswith("_registered"):
+                slot = int(status[1])
+                application = connection.execute("SELECT * FROM student_applications WHERE student_id = ? AND university_slot = ?", (student_id, slot)).fetchone()
+                changes = {}
+                if application["registration_status"] != "registration_completed":
+                    changes["registration_status"] = "registration_completed"
+                    if not application["registration_submitted_at"]:
+                        changes["registration_submitted_at"] = timestamp
+                    if application["pipeline_stage"] == "registration_required":
+                        changes["pipeline_stage"] = "registered"
+                if changes:
+                    assignments = ",".join(f"{key} = ?" for key in changes)
+                    connection.execute(f"UPDATE student_applications SET {assignments},version=version+1,updated_at=? WHERE id=?", [*changes.values(), timestamp, application["id"]])
+                    for key, value in changes.items():
+                        self.activity(connection, student_id, user["id"], "application_registration_updated", key, application[key], value, application["id"])
+            self.refresh_stage(connection, student_id, user["id"])
+            from .notification_service import sync_student_notifications
+            sync_student_notifications(connection, student_id)
+        return self.detail(user, student_id)
+
     def save_application(self, user, student_id, data, application_id=None):
         values = cleaned(data, APPLICATION_FIELDS | {"version"})
         with self.database.connect() as connection:

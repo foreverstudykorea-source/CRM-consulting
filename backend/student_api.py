@@ -66,6 +66,8 @@ def dispatch_student_api(database, session, method, path, query=None, data=None)
             return 200, store.update(user, student_id, data or {})
     if len(segments) == 2 and segments[0].isdigit():
         student_id = int(segments[0])
+        if segments[1] == "workflow" and method == "PATCH":
+            return 200, store.update_workflow(user, student_id, data or {})
         if segments[1] == "applications" and method == "POST":
             return 201, store.save_application(user, student_id, data or {})
         if segments[1] == "tasks" and method == "POST":

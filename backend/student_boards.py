@@ -11,8 +11,11 @@ def main_board(database, user):
         scope, parameters = store.scope(user)
         students = rows(connection, f"SELECT s.*,users.name AS owner_name FROM students s LEFT JOIN users ON users.id = s.owner_id WHERE s.active = 1 AND {scope} ORDER BY s.full_name", parameters)
         ids = [student["id"] for student in students]
-        for student_id in ids:
-            sync_student_notifications(connection, student_id)
+        for student in students:
+            if student["documents_status"] == "ready":
+                from .student_automation import ensure_university_applications
+                ensure_university_applications(connection, user["id"], student["id"])
+            sync_student_notifications(connection, student["id"])
         if not ids:
             return {"students": [], "applications": [], "notifications": [], "slots": [], "finances": [], "visas": [], "departures": [], "tasks": [], "documents": [], "summary": store.summary(user)}
         placeholders = ",".join("?" for _ in ids)

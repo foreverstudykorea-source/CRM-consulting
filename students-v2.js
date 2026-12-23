@@ -44,14 +44,31 @@
     return `<div class="v2-stats">${metrics.map(([key, label]) => `<button class="v2-stat" data-v2="metric" data-metric="${key}"><span>${esc(label)}</span><strong>${values[key] ?? 0}</strong></button>`).join("")}</div>`;
   }
 
-  function studentCard(student, applications, ready) {
-    const badges = applications.map(application => `<span class="v2-slot-badge stage-${application.pipelineStage}" title="University ${application.universitySlot}: ${esc(application.universityName || "Universitet tanlanmagan")}">U${application.universitySlot}</span>`).join("");
-    const docOptions = [["collecting", "Hujjat yig‘ilmoqda"], ["translating", "Tarjima qilinmoqda"], ["apostille", "Apostil qilinmoqda"], ["ready", "Hujjatlari tayyor"]];
-    const currentDocStatus = student.documentsStatus === "ready" ? "ready" : ["collecting", "translating", "apostille"].includes(student.documentsStatus) ? student.documentsStatus : "collecting";
+  function applicationIsSent(application) {
+    return Boolean(application && (
+      application.registrationStatus === "registration_completed" ||
+      ["sent", "posted", "delivered"].includes(application.documentSendStatus) ||
+      ["registered", "documents_sent", "documents_delivered", "interview_scheduled", "waiting_result", "accepted"].includes(application.pipelineStage)
+    ));
+  }
+
+  function studentWorkflowStatus(student, applications) {
+    if (student.documentsStatus !== "ready") return "";
+    const registeredSlots = applications.filter(application => application.registrationStatus === "registration_completed").map(application => application.universitySlot);
+    if (registeredSlots.length) return `u${Math.max(...registeredSlots)}_registered`;
+    return applications.length ? "registration_required" : "ready";
+  }
+
+  function studentCard(student, applications) {
+    const options = [["ready", "Hujjati tayyor"], ["registration_required", "Registratsiya qilinishi kerak"], ["u1_registered", "1-chi universitetga qilindi"], ["u2_registered", "2-chi universitetga qilindi"], ["u3_registered", "3-chi universitetga qilindi"]];
+    const currentStatus = studentWorkflowStatus(student, applications);
+    const slots = [1, 2, 3].map(slot => {
+      const sent = applicationIsSent(applications.find(application => application.universitySlot === slot));
+      return `<span class="v2-slot-status ${sent ? "sent" : "pending"}"><strong>U${slot}</strong><small>${sent ? "Yuborilgan" : "Yuborilmagan"}</small></span>`;
+    }).join("");
     return `<article class="v2-student-card" draggable="true" data-student-drag="${student.id}" data-v2="open-student" data-student-id="${student.id}">
       <div class="v2-card-top"><div><strong>${esc(student.fullName)}</strong><small>${esc(student.phone || "Telefon kiritilmagan")}</small></div><span class="v2-edit">${icon("edit")}</span></div>
-      <div class="v2-card-grid">${field("Ta’lim", student.degree)}${field("Intake", intakeText(student))}${field(ready ? "Tayyor sana" : "Shartnoma", dateText(ready ? student.documentsReadyAt : student.contractDate))}${field("Mas’ul", student.ownerName)}</div>
-      <div class="v2-card-bottom"><select class="v2-doc-select" data-v2-doc-status data-student-id="${student.id}" aria-label="Hujjatlar holati">${docOptions.map(([value, label]) => `<option value="${value}" ${currentDocStatus === value ? "selected" : ""}>${label}</option>`).join("")}</select><span class="v2-slots">${badges}</span></div>
+      <div class="v2-card-bottom"><select class="v2-doc-select" data-v2-doc-status data-student-id="${student.id}" aria-label="O‘quvchi holati"><option value="" disabled ${currentStatus ? "" : "selected"}>Holatni tanlang</option>${options.map(([value, label]) => `<option value="${value}" ${currentStatus === value ? "selected" : ""}>${label}</option>`).join("")}</select><div class="v2-slots">${slots}</div></div>
     </article>`;
   }
 
@@ -84,7 +101,7 @@
     const students = v2.main.students.filter(student => student.selectedApplicationId);
     return `<section class="v2-section"><div class="v2-section-head"><h2>Invoice va Viza</h2><span>${students.length} ta o‘quvchi</span></div><div class="v2-kanban v2-invoice-board">${invoiceStages.map(stage => {
       const items = students.filter(student => invoiceStage(student, appsFor(v2.main, student.id), v2.main.finances.filter(finance => finance.studentId === student.id), v2.main.visas.find(visa => visa.studentId === student.id), v2.main.departures.find(departure => departure.studentId === student.id)) === stage);
-      return `<section class="v2-kanban-column"><h3>${invoiceLabels[stage]}<span>${items.length}</span></h3><div class="v2-column-scroll">${items.map(student => studentCard(student, appsFor(v2.main, student.id), true)).join("") || `<div class="v2-empty">Bo‘sh</div>`}</div></section>`;
+      return `<section class="v2-kanban-column"><h3>${invoiceLabels[stage]}<span>${items.length}</span></h3><div class="v2-column-scroll">${items.map(student => studentCard(student, appsFor(v2.main, student.id))).join("") || `<div class="v2-empty">Bo‘sh</div>`}</div></section>`;
     }).join("")}</div></section>`;
   }
 
@@ -95,11 +112,11 @@
     const actions = `<button class="btn btn-secondary" data-v2="table">Jadval</button>${window.ForeverAuth.isAdmin() ? `<button class="btn btn-secondary" data-v2="import-ready">${icon("download")} Import</button>` : ""}<button class="btn btn-secondary" data-v2="settings">${icon("settings")} Eslatmalar</button><button class="btn btn-secondary" data-v2="sources">${icon("globe")} Sheets manbalari</button><button class="btn btn-primary" data-v2="refresh">${icon("bell")} Yangilash</button>`;
     document.getElementById("main-content").innerHTML = `${pageHead("Faol", "o‘quvchilar", "Student Management Pipeline", actions)}${statCards(main.summary)}
       <div class="v2-main-grid">
-        <section class="v2-main-column new" data-student-drop="collecting"><div class="v2-column-title"><h2>Yangi o‘quvchilar</h2><span>${newStudents.length}</span></div><div class="v2-column-scroll">${newStudents.map(student => studentCard(student, appsFor(main, student.id), false)).join("") || `<div class="v2-empty">Yangi o‘quvchi yo‘q</div>`}</div></section>
-        <section class="v2-main-column ready" data-student-drop="ready"><div class="v2-column-title"><h2>Hujjatlari tayyor</h2><span>${readyStudents.length}</span></div><div class="v2-column-scroll">${readyStudents.map(student => studentCard(student, appsFor(main, student.id), true)).join("") || `<div class="v2-empty">Hujjatlari tayyor o‘quvchi yo‘q</div>`}</div></section>
+        <section class="v2-main-column new" data-student-drop="collecting"><div class="v2-column-title"><h2>Yangi o‘quvchilar</h2><span>${newStudents.length}</span></div><div class="v2-column-scroll">${newStudents.map(student => studentCard(student, appsFor(main, student.id))).join("") || `<div class="v2-empty">Yangi o‘quvchi yo‘q</div>`}</div></section>
+        <section class="v2-main-column ready" data-student-drop="ready"><div class="v2-column-title"><h2>Hujjatlari tayyor</h2><span>${readyStudents.length}</span></div><div class="v2-column-scroll">${readyStudents.map(student => studentCard(student, appsFor(main, student.id))).join("") || `<div class="v2-empty">Hujjatlari tayyor o‘quvchi yo‘q</div>`}</div></section>
         <section class="v2-main-column notifications"><div class="v2-column-title"><h2>Bildirishnomalar</h2><span>${main.notifications.length}</span></div><div class="v2-column-scroll">${main.notifications.map(notificationCard).join("") || `<div class="v2-empty">Faol vazifa yo‘q</div>`}</div></section>
+        <section class="v2-main-column universities"><div class="v2-column-title"><h2>Universitetlar</h2></div><div class="v2-university-nav">${main.slots.map(slot => `<button data-v2="slot" data-slot="${slot.slot}"><span>${icon("book")}</span><strong>University ${slot.slot}</strong><small>${slot.applications} ariza · ${slot.openNotifications} vazifa</small>${icon("arrow-right")}</button>`).join("")}</div></section>
       </div>
-      <div class="v2-university-nav">${main.slots.map(slot => `<button data-v2="slot" data-slot="${slot.slot}"><span>${icon("book")}</span><strong>University ${slot.slot}</strong><small>${slot.applications} ta ariza · ${slot.openNotifications} ta vazifa</small>${icon("arrow-right")}</button>`).join("")}</div>
       ${invoiceBoard()}`;
   }
 
@@ -196,7 +213,7 @@
 
   function generalTab(profile) {
     const student = profile.student;
-    return `<form id="v2-student-form" class="v2-form" data-form="student"><input type="hidden" name="version" value="${student.version}"><div class="v2-form-grid">${input("fullName", "Ism-sharif", student.fullName)}${input("phone", "Telefon", student.phone)}${input("contractNumber", "Shartnoma raqami", student.contractNumber)}${input("contractDate", "Shartnoma sanasi", student.contractDate, "date")}${input("degree", "Degree", student.degree, "text", ["", "Language Course", "Bachelor", "Master", "PhD", "Vocational"])}</div><div class="v2-save-actions"><button class="btn btn-primary" type="button" data-v2="save-student">Saqlash</button><span class="v2-save-status" data-v2-save-status></span></div></form>`;
+    return `<form id="v2-student-form" class="v2-form" data-form="student"><input type="hidden" name="version" value="${student.version}"><div class="v2-form-grid">${input("fullName", "Ism-sharif", student.fullName)}${input("phone", "Telefon", student.phone)}${input("contractNumber", "Shartnoma raqami", student.contractNumber)}${input("contractDate", "Shartnoma sanasi", student.contractDate, "date")}${input("degree", "Degree", student.degree, "text", ["", "Language Course", "Bachelor", "Master", "PhD", "Vocational"])}</div><div class="v2-save-actions"><button class="btn btn-primary" type="button" data-v2="save-student">Saqlash</button><span class="v2-save-status" data-v2-save-status></span></div></form><form class="v2-form v2-task-create" data-form="task"><h3>Vazifa va eslatma</h3><div class="v2-form-grid"><label>Vazifa<input name="title" required maxlength="500" placeholder="Vazifani yozing..."></label><label>Eslatish sanasi va vaqti<input type="datetime-local" name="dueAt" required></label></div><button class="btn btn-primary" type="submit">Vazifani qo‘shish</button></form>`;
   }
 
   function documentsTab(profile) {
@@ -222,7 +239,7 @@
   }
 
   function tasksTab(profile) {
-    return `<div class="v2-task-list">${profile.tasks.map(task => `<div class="v2-task-row"><div><strong>${esc(task.title)}</strong><small>${esc(dateText(task.dueAt))} · ${esc(task.status)}</small></div>${task.status === "pending" ? `<button class="btn btn-secondary" data-v2="complete-task" data-task-id="${task.id}">Bajarildi</button>` : ""}</div>`).join("") || `<div class="v2-empty">Vazifa yo‘q</div>`}</div><form class="v2-inline-form" data-form="task"><input name="title" required placeholder="Keyingi vazifa"><input type="datetime-local" name="dueAt"><button class="btn btn-primary" type="submit">Vazifa qo‘shish</button></form>`;
+    return `<div class="v2-task-list">${profile.tasks.map(task => `<div class="v2-task-row"><div><strong>${esc(task.title)}</strong><small>${esc(dateText(task.dueAt))} · ${esc(task.status)}</small></div>${task.status === "pending" ? `<button class="btn btn-secondary" data-v2="complete-task" data-task-id="${task.id}">Bajarildi</button>` : ""}</div>`).join("") || `<div class="v2-empty">Vazifa yo‘q</div>`}</div><form class="v2-inline-form" data-form="task"><input name="title" required placeholder="Keyingi vazifa"><input type="datetime-local" name="dueAt" required><button class="btn btn-primary" type="submit">Vazifa qo‘shish</button></form>`;
   }
 
   function historyTab(profile) {
@@ -348,8 +365,8 @@
   document.addEventListener("change", async event => {
     if (event.target.matches("[data-v2-doc-status]")) {
       try {
-        await api.request(`/api/student-records/${event.target.dataset.studentId}`, { method: "PATCH", body: { documentsStatus: event.target.value } });
-        showToast("Hujjatlar holati yangilandi");
+        await api.request(`/api/student-records/${event.target.dataset.studentId}/workflow`, { method: "PATCH", body: { status: event.target.value } });
+        showToast("O‘quvchi holati yangilandi");
         await loadMain(true);
       } catch (error) { showToast(error.message, "error"); }
       return;
@@ -425,7 +442,8 @@
         showToast("Eslatmalar saqlandi");
         return;
       }
-      showToast("Ma’lumotlar saqlandi");
+      showToast(kind === "task" ? "Vazifa eslatma bilan qo‘shildi" : "Ma’lumotlar saqlandi");
+      if (kind === "task") await loadMain(true);
       await refreshProfile();
     } catch (error) {
       showToast(error.message || "Saqlashda xato", "error");
