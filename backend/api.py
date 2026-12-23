@@ -370,6 +370,14 @@ async def create_operator(request: Request):
     return json_response(201, database.create_operator(await read_json(request)))
 
 
+@app.patch("/api/operators/{operator_id}")
+async def update_operator(request: Request, operator_id: int):
+    session = current_session(request)
+    require_csrf(request, session)
+    require_admin(session)
+    return json_response(200, database.update_operator(operator_id, await read_json(request)))
+
+
 @app.post("/api/admin/import-sqlite")
 async def import_sqlite(request: Request):
     session = current_session(request)

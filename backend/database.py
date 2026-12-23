@@ -558,6 +558,15 @@ class Database:
             user_id = self._insert_user(connection, name, email, password, role, required_text(data.get("jobTitle", "Operator"), "Lavozim", 80), str(data.get("phone", ""))[:30], COLORS[connection.execute("SELECT COUNT(*) FROM users").fetchone()[0] % len(COLORS)])
             return self._operator(connection.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone())
 
+    def update_operator(self, operator_id, data):
+        name = required_text(data.get("name"), "Ism va familiya", 120)
+        with self.connect() as connection:
+            operator = connection.execute("SELECT * FROM users WHERE id = ? AND role = 'employee' AND active = 1", (operator_id,)).fetchone()
+            if not operator:
+                raise AppError(404, "Xodim topilmadi")
+            connection.execute("UPDATE users SET name = ? WHERE id = ?", (name, operator_id))
+            return self._operator(connection.execute("SELECT * FROM users WHERE id = ?", (operator_id,)).fetchone())
+
     def due_reminders(self, user):
         scope, params = self._scope(user)
         with self.connect() as connection:

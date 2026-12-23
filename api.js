@@ -61,6 +61,7 @@
     updateLead: (id, data) => request(`/api/leads/${id}`, { method: "PUT", body: data }),
     deleteLead: id => request(`/api/leads/${id}`, { method: "DELETE" }),
     createOperator: data => request("/api/operators", { method: "POST", body: data }),
+    updateOperator: (id, data) => request(`/api/operators/${id}`, { method: "PATCH", body: data }),
     updateSettings: data => request("/api/settings", { method: "PUT", body: data }),
     changePassword: data => request("/api/auth/change-password", { method: "POST", body: data }),
     report: (period, anchor) => request(`/api/reports?period=${encodeURIComponent(period)}${anchor ? `&anchor=${encodeURIComponent(anchor)}` : ""}`),

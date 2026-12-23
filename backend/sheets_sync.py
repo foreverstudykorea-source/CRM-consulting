@@ -8,6 +8,7 @@ from urllib.parse import quote
 from urllib.request import Request, urlopen
 
 from .database import AppError, classify_intent, utc_now
+from .student_automation import sync_contracted_students
 
 SHEET_ID = os.getenv("LEADS_SHEET_ID", "1eKU8ndAUgv1vCibM0vZjN_fJHZj-c7uWeIvAAFMeaxE").strip()
 SHEET_GID = os.getenv("LEADS_SHEET_GID", "0").strip() or "0"
@@ -83,7 +84,9 @@ def sync_lead_sheet(database, force=False):
                 return {**status, "skippedCooldown": True}
         try:
             rows = fetch_lead_rows()
-            result = database.import_sheet_rows(rows, database.primary_admin(), check_phone=False)
+            admin = database.primary_admin()
+            result = database.import_sheet_rows(rows, admin, check_phone=False)
+            students_added = sync_contracted_students(database, admin)
         except Exception as error:
             set_setting(database, "lead_sheet_last_error", str(error)[:500])
             raise AppError(502, f"Google Sheets’dan leadlarni yuklashda xato: {type(error).__name__}") from error
@@ -95,6 +98,7 @@ def sync_lead_sheet(database, force=False):
             "errors": len(result["errors"]),
             "errorDetails": result["errors"][:5],
             "lastSync": timestamp,
+            "studentsAdded": students_added,
             "sourceSheetId": SHEET_ID,
         }
         set_setting(database, "lead_sheet_last_sync", timestamp)

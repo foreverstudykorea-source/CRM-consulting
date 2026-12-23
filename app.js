@@ -327,7 +327,7 @@ function renderOperators() {
     const contracted = assigned.filter(lead => lead.stage === "shartnoma-qildi").length;
     const callbacks = assigned.filter(lead => lead.callback && !lead.callback.done).length;
     const performance = assigned.length ? Math.round(contracted / assigned.length * 100) : 0;
-    return `<article class="operator-card"><div class="operator-head">${avatar(operator.name, operator.color, "avatar-lg")}<div><h3>${escapeHtml(operator.name)}</h3><p>${escapeHtml(operator.role)}</p></div><span class="online-dot ${operator.online ? "" : "offline"}" title="${operator.online ? "Onlayn" : "Oflayn"}"></span></div><div class="operator-stats"><div><strong>${assigned.length}</strong><small>Leadlar</small></div><div><strong>${callbacks}</strong><small>Qo‘ng‘iroqlar</small></div><div><strong>${contracted}</strong><small>Shartnoma</small></div></div><div class="performance-label"><span>Konversiya</span><strong>${performance}%</strong></div><div class="performance-bar"><span style="width:${Math.min(100, performance * 3)}%"></span></div><div class="operator-footer"><small style="color:var(--secondary, #8290a3);font-size:20px">${escapeHtml(operator.phone)}</small><button class="panel-link" data-leads-by-owner="${escapeHtml(operator.name)}">Leadlarni ko‘rish ${icon("arrow-right")}</button></div></article>`;
+    return `<article class="operator-card"><div class="operator-head">${avatar(operator.name, operator.color, "avatar-lg")}<div><h3>${escapeHtml(operator.name)}</h3><p>${escapeHtml(operator.role)}</p></div><button class="table-action" data-edit-operator="${operator.id}" title="Ismni tahrirlash" aria-label="${escapeHtml(operator.name)} ismini tahrirlash">${icon("edit")}</button><span class="online-dot ${operator.online ? "" : "offline"}" title="${operator.online ? "Onlayn" : "Oflayn"}"></span></div><div class="operator-stats"><div><strong>${assigned.length}</strong><small>Leadlar</small></div><div><strong>${callbacks}</strong><small>Qo‘ng‘iroqlar</small></div><div><strong>${contracted}</strong><small>Shartnoma</small></div></div><div class="performance-label"><span>Konversiya</span><strong>${performance}%</strong></div><div class="performance-bar"><span style="width:${Math.min(100, performance * 3)}%"></span></div><div class="operator-footer"><small style="color:var(--secondary, #8290a3);font-size:20px">${escapeHtml(operator.phone)}</small><button class="panel-link" data-leads-by-owner="${escapeHtml(operator.name)}">Leadlarni ko‘rish ${icon("arrow-right")}</button></div></article>`;
   }).join("")}</div>`;
 }
 function reportBars() {
@@ -647,6 +647,12 @@ function openOperatorModal() {
   if (!Auth.can("team:manage")) { denyAccess("Operator qo‘shish faqat administrator uchun"); return; }
   openModal(`${modalHeader("Operator qo‘shish", "Xodim uchun alohida xavfsiz hisob yarating")}<div class="modal-body"><form id="operator-form"><div class="form-grid"><div class="field full"><label>Ism va familiya *</label><input name="name" required placeholder="Ism va familiya"></div><div class="field"><label>Email yoki telefon (username) *</label><input name="email" type="text" required placeholder="operator@foreverstudy.uz yoki +998..."></div><div class="field"><label>Telefon raqam *</label><input name="phone" value="+998 " required></div><div class="field"><label>Lavozim</label><select name="jobTitle"><option>Operator</option><option>Katta operator</option><option>Sotuv menejeri</option></select></div><div class="field"><label>Vaqtinchalik parol *</label><input name="password" type="password" minlength="10" autocomplete="new-password" required placeholder="Kamida 10 belgi"><small>Xodim birinchi kirishda parolni almashtirishi tavsiya etiladi.</small></div></div><div class="modal-footer"><button type="button" class="btn btn-secondary" data-close-modal>Bekor qilish</button><button type="submit" class="btn btn-primary">Hisob yaratish</button></div></form></div>`);
 }
+function openOperatorEditor(operatorId) {
+  if (!Auth.can("team:manage")) { denyAccess("Operatorni tahrirlash faqat administrator uchun"); return; }
+  const operator = operators.find(item => Number(item.id) === Number(operatorId));
+  if (!operator) return;
+  openModal(`${modalHeader("Xodim ismini tahrirlash", escapeHtml(operator.email || operator.phone))}<div class="modal-body"><form id="operator-edit-form" data-id="${operator.id}"><div class="field"><label>Ism va familiya *</label><input name="name" value="${escapeHtml(operator.name)}" maxlength="120" required autofocus></div><div class="modal-footer"><button type="button" class="btn btn-secondary" data-close-modal>Bekor qilish</button><button type="submit" class="btn btn-primary">Saqlash</button></div></form></div>`);
+}
 function openHelp() {
   openModal(`${modalHeader("Forever CRM qo‘llanmasi", "Leadlar bilan ishlashning uch oddiy bosqichi")}<div class="modal-body"><div class="help-steps"><div class="help-step"><span>1</span><strong>Lead qo‘shing</strong><p>Murojaat ma’lumotlari, manbasi va mas’ul operatorni kiriting.</p></div><div class="help-step"><span>2</span><strong>Pipeline’da yuring</strong><p>Lead kartasini kerakli bosqichga sudrab o‘tkazing.</p></div><div class="help-step"><span>3</span><strong>Aloqani kuzating</strong><p>Qayta qo‘ng‘iroq belgilang va natijalarni hisobotda ko‘ring.</p></div></div><p style="margin:20px 0 0;color:var(--secondary, #728297);font-size:21px;line-height:1.7">Tezkor qidiruv uchun <strong>Ctrl + K</strong> tugmalaridan foydalaning. Barcha o‘zgarishlar shu brauzerda avtomatik saqlanadi.</p><div class="modal-footer"><button class="btn btn-primary" data-close-modal>Tushunarli</button></div></div>`, true);
 }
@@ -789,6 +795,8 @@ async function handleClick(event) {
   const reminderDone = target.closest("[data-reminder-done]");
   if (reminderDone) { await completeReminder(reminderDone.dataset.reminderDone); return; }
   if (target.closest("[data-open-operator]")) { openOperatorModal(); return; }
+  const editOperator = target.closest("[data-edit-operator]");
+  if (editOperator) { openOperatorEditor(editOperator.dataset.editOperator); return; }
   const intentFilterButton = target.closest("[data-intent-filter]");
   if (intentFilterButton) { state.intentFilter = intentFilterButton.dataset.intentFilter; state.leadPage = 1; render(); return; }
   const reportPeriodButton = target.closest("[data-report-period]");
@@ -923,6 +931,11 @@ document.addEventListener("submit", async event => {
     if (!Auth.can("team:manage")) { denyAccess(); return; }
     await API.createOperator({ name: data.name.trim(), email: data.email.trim(), password: data.password, jobTitle: data.jobTitle, phone: data.phone.trim() });
     await reloadData(); closeModal(); render(); showToast("Yangi operator hisobi yaratildi"); return;
+  }
+  if (form.id === "operator-edit-form") {
+    if (!Auth.can("team:manage")) { denyAccess(); return; }
+    await API.updateOperator(Number(form.dataset.id), { name: data.name.trim() });
+    await reloadData(); closeModal(); render(); showToast("Xodim ismi saqlandi"); return;
   }
   if (form.id === "company-form") {
     if (!Auth.can("settings:manage")) { denyAccess(); return; }

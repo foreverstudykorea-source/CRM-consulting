@@ -222,6 +222,11 @@ class CRMHandler(BaseHTTPRequestHandler):
                 self.require_csrf(session)
                 self.require_admin(session)
                 return self.send_json(201, self.database.create_operator(self.read_json()))
+            if path.startswith("/api/operators/") and self.command == "PATCH":
+                self.require_csrf(session)
+                self.require_admin(session)
+                operator_id = int(path.rsplit("/", 1)[-1])
+                return self.send_json(200, self.database.update_operator(operator_id, self.read_json()))
             if path == "/api/settings" and self.command == "PUT":
                 self.require_csrf(session)
                 self.require_admin(session)

@@ -27,7 +27,7 @@ def degree_from_service(value):
 
 def sync_student_from_lead(connection, user, lead_id):
     lead = connection.execute("SELECT * FROM leads WHERE id = ?", (lead_id,)).fetchone()
-    if not lead or lead["stage"] != "shartnoma-qildi" or lead["intent"] not in ("consulting", "korea-education"):
+    if not lead or lead["stage"] != "shartnoma-qildi" or lead["intent"] not in ("consulting", "korea-education", "work-travel"):
         return None
     existing = connection.execute("SELECT id FROM students WHERE lead_id = ?", (lead_id,)).fetchone()
     if existing:
@@ -63,6 +63,18 @@ def sync_student_from_lead(connection, user, lead_id):
         (student_id, user["id"], action, str(lead_id), "lead", timestamp),
     )
     return student_id
+
+
+def sync_contracted_students(database, user):
+    added = 0
+    with database.connect() as connection:
+        pending = connection.execute(
+            "SELECT l.id FROM leads l LEFT JOIN students s ON s.lead_id = l.id WHERE l.stage = 'shartnoma-qildi' AND l.intent IN ('consulting','korea-education','work-travel') AND s.id IS NULL"
+        ).fetchall()
+        for lead in pending:
+            if sync_student_from_lead(connection, user, lead["id"]):
+                added += 1
+    return added
 
 
 def ensure_university_applications(connection, actor_id, student_id):
