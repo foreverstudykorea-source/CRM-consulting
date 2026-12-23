@@ -17,7 +17,7 @@ from .database import AppError, Database
 from .exports import report_csv as build_report_csv
 from .security import clear_session_cookie, constant_time_equal, session_cookie, verify_password
 from .students import get_students
-from .sheets_sync import sync_lead_sheet, sync_status
+from .sheets_sync import all_sync_status, sync_all_lead_sheets
 from .student_api import BASE_PATH as STUDENT_API_PATH, dispatch_student_api
 from .student_files import MAX_FILE_SIZE, download_student_file, upload_student_file
 
@@ -216,7 +216,7 @@ async def sheets_webhook(request: Request):
 @app.get("/api/integrations/sheets/status")
 def sheets_sync_status(request: Request):
     current_session(request)
-    return json_response(200, sync_status(database))
+    return json_response(200, all_sync_status(database))
 
 
 @app.post("/api/integrations/sheets/sync")
@@ -224,7 +224,7 @@ def sheets_sync_now(request: Request):
     session = current_session(request)
     require_csrf(request, session)
     force = request.query_params.get("force") == "1"
-    return json_response(200, sync_lead_sheet(database, force=force))
+    return json_response(200, sync_all_lead_sheets(database, force=force))
 
 
 @app.get("/api/auth/me")

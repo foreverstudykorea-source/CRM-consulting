@@ -1021,7 +1021,8 @@ async function syncLeadsFromSheets(force = false) {
     try {
       const result = await API.request(`/api/integrations/sheets/sync${force ? "?force=1" : ""}`, { method: "POST", body: {} });
       if (result.errors && Auth.isAdmin() && result.errors !== lastSheetsErrorCount) {
-        showToast(`Sheets sync: ${result.errors} qator telefon formati sababli o‘tkazilmadi`, "error");
+        const detail = result.errorDetails?.[0]?.message;
+        showToast(`Sheets sync: ${result.errors} xato${detail ? `: ${detail}` : ""}`, "error");
       }
       lastSheetsErrorCount = result.errors || 0;
       if (result.imported > 0) {
