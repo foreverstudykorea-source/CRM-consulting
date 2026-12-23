@@ -158,22 +158,25 @@
   function universityView() {
     const board = v2.board;
     const actions = `<button class="btn btn-secondary" data-v2="main">${icon("chevron-left")} Dashboard</button><button class="btn btn-primary" data-v2="refresh">${icon("bell")} Yangilash</button>`;
-    document.getElementById("main-content").innerHTML = `${pageHead(`University ${v2.slot}`, "", `${board.total} ta faol ariza`, actions)}<div class="v2-slot-switch">${[1, 2, 3].map(slot => `<button class="${slot === v2.slot ? "active" : ""}" data-v2="slot" data-slot="${slot}">University ${slot}</button>`).join("")}</div>${filterForm(true)}<div class="v2-kanban">${universityStages.map(stage => {
+    const visibleStages = universityStages.filter(stage => board.items.some(item => item.pipelineStage === stage));
+    const content = visibleStages.length ? `<div class="v2-kanban v2-university-board">${visibleStages.map(stage => {
       const items = board.items.filter(item => item.pipelineStage === stage);
-      return `<section class="v2-kanban-column stage-${stage}" data-drop-stage="${stage}"><h3>${stageLabels[stage]}<span>${items.length}</span></h3><div class="v2-column-scroll">${items.map(applicationCard).join("") || `<div class="v2-empty">Ariza yo‘q</div>`}</div></section>`;
-    }).join("")}</div>`;
+      return `<section class="v2-kanban-column stage-${stage}" data-drop-stage="${stage}"><h3>${stageLabels[stage]}<span>${items.length}</span></h3><div class="v2-column-scroll">${items.map(applicationCard).join("")}</div></section>`;
+    }).join("")}</div>` : `<div class="panel empty-state">Ariza yo‘q</div>`;
+    document.getElementById("main-content").innerHTML = `${pageHead(`University ${v2.slot}`, "", `${board.total} ta faol ariza`, actions)}<div class="v2-slot-switch">${[1, 2, 3].map(slot => `<button class="${slot === v2.slot ? "active" : ""}" data-v2="slot" data-slot="${slot}">University ${slot}</button>`).join("")}</div>${filterForm(true)}${content}`;
   }
 
   async function loadUniversity() {
     if (v2.loading) return;
     v2.loading = true;
-    loadingView();
+    if (!v2.board) loadingView();
     try {
       v2.board = await api.request(`/api/student-records/university-board?${queryString({ ...(v2.filters || {}), slot: v2.slot })}`);
       v2.view = "university";
       universityView();
     } catch (error) {
-      document.getElementById("main-content").innerHTML = errorView(error);
+      if (v2.board) showToast(error.message || "Yangilashda xato", "error");
+      else document.getElementById("main-content").innerHTML = errorView(error);
     } finally {
       v2.loading = false;
     }
@@ -188,7 +191,7 @@
   async function loadTable() {
     if (v2.loading) return;
     v2.loading = true;
-    loadingView();
+    if (!v2.table) loadingView();
     try {
       const result = await api.request(`/api/student-records?${queryString(v2.filters || {})}`);
       if (!v2.main) v2.main = await api.request("/api/student-records/main-board");
@@ -196,7 +199,8 @@
       v2.view = "table";
       tableView();
     } catch (error) {
-      document.getElementById("main-content").innerHTML = errorView(error);
+      if (v2.table) showToast(error.message || "Yangilashda xato", "error");
+      else document.getElementById("main-content").innerHTML = errorView(error);
     } finally {
       v2.loading = false;
     }
@@ -503,8 +507,14 @@
 
   window.StudentV2 = {
     state: v2,
-    render: () => {
+    render: (background = false) => {
       ensureCatalogs();
+      if (background) {
+        if (v2.view === "sources") return;
+        if (v2.view === "university" && v2.board) return;
+        if (v2.view === "table" && v2.table) return;
+        if (v2.view === "main" && v2.main) return;
+      }
       if (v2.view === "sources") return renderStudentSources();
       if (v2.view === "university") return loadUniversity();
       if (v2.view === "table") return loadTable();

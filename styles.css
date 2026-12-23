@@ -1362,3 +1362,12 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 
 .pipeline-section .pipeline-column { min-height: 190px; }
 .pipeline-section .lead-stack { min-height: 110px; flex: 1; }
+
+.intent-tab > b, .column-head .column-badge, .student-section-tabs b { margin-left: 8px; flex: 0 0 auto; }
+.pipeline-section .pipeline-column { height: 650px; min-height: 650px; max-height: none; }
+.pipeline-section .lead-stack { min-height: 0; flex: 1; overflow-y: auto; }
+.lead-detail-top .lead-detail-status { width: min(210px, 100%); max-width: 210px; margin-left: auto; flex: 0 1 210px; }
+@media (max-width: 600px) {
+  .pipeline-section .pipeline-column { height: 590px; min-height: 590px; }
+  .lead-detail-top .lead-detail-status { margin-left: 0; }
+}
