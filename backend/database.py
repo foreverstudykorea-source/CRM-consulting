@@ -233,6 +233,8 @@ class Database:
             connection.execute("DELETE FROM sessions WHERE expires_at < ?", (utc_timestamp(),))
         from .student_schema import apply_student_schema
         apply_student_schema(self)
+        from .student_purge import purge_student_data
+        purge_student_data(self)
 
     def _insert_user(self, connection, name, email, password, role, job_title, phone, color):
         statement = "INSERT INTO users(name,email,password_hash,role,job_title,phone,color,created_at) VALUES (?,?,?,?,?,?,?,?)"
@@ -419,8 +421,6 @@ class Database:
                 if callback:
                     callback["done"] = True
             self._upsert_followup(connection, lead_id, callback, created_by or user["id"], values["note"])
-            from .student_automation import sync_student_from_lead
-            sync_student_from_lead(connection, user, lead_id)
             return self._get_lead(connection, user, lead_id)
 
     def update_lead(self, user, lead_id, data):
@@ -459,8 +459,6 @@ class Database:
             else:
                 title, text = "Ma’lumotlar tahrirlandi", "Lead ma’lumotlari yangilandi."
             self._add_activity(connection, lead_id, user["id"], title, text)
-            from .student_automation import sync_student_from_lead
-            sync_student_from_lead(connection, user, lead_id)
             return self._get_lead(connection, user, lead_id)
 
     def delete_lead(self, user, lead_id):

@@ -13,12 +13,12 @@ from .config import APP_ENV, BASE_DIR, SESSION_COOKIE_SECURE, SESSION_TTL_SECOND
 from .database import AppError, Database
 from .exports import report_csv as build_report_csv
 from .security import clear_session_cookie, constant_time_equal, parse_cookies, session_cookie, verify_password
-from .students import get_students
+from .student_purge import purge_status
 from .sheets_sync import all_sync_status, sync_all_lead_sheets
 from .student_api import BASE_PATH as STUDENT_API_PATH, dispatch_student_api
 from .student_files import MAX_FILE_SIZE, download_student_file_sync, upload_student_file
 
-STATIC_FILES = {"index.html", "styles.css", "theme.css", "theme.js", "app.js", "students-v2.js", "students-v2.css", "auth.js", "api.js", "favicon.svg", "forever-study.png", "favicon.png", "favicon.ico", "manifest.webmanifest", "sw.js", "offline.html", "pwa-192.png", "pwa-512.png"}
+STATIC_FILES = {"index.html", "styles.css", "theme.css", "theme.js", "app.js",  "auth.js", "api.js", "favicon.svg", "forever-study.png", "favicon.png", "favicon.ico", "manifest.webmanifest", "sw.js", "offline.html", "pwa-192.png", "pwa-512.png"}
 
 
 class CRMHandler(BaseHTTPRequestHandler):
@@ -157,9 +157,11 @@ class CRMHandler(BaseHTTPRequestHandler):
                 data = self.database.bootstrap(session["user"])
                 data.update({"user": session["account"], "csrfToken": session["csrf"]})
                 return self.send_json(200, data)
+            if path == "/api/admin/student-purge-status" and self.command == "GET":
+                self.require_admin(session)
+                return self.send_json(200, purge_status(self.database))
             if path == "/api/students" and self.command == "GET":
-                query = parse_qs(parsed.query)
-                return self.send_json(200, get_students(force=query.get("refresh") == ["1"]))
+                raise AppError(404, "Student bo‘limi o‘chirilgan")
             if path.startswith("/api/student-files/") and self.command == "GET":
                 file_id = int(path.rsplit("/", 1)[-1])
                 content, metadata = download_student_file_sync(self.database, session, file_id)

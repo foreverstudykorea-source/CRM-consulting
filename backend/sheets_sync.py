@@ -8,7 +8,6 @@ from urllib.parse import quote
 from urllib.request import Request, urlopen
 
 from .database import AppError, classify_intent, utc_now
-from .student_automation import sync_contracted_students
 
 WORK_TRAVEL_SOURCE = {
     "key": "work-travel",
@@ -132,7 +131,7 @@ def sync_lead_sheet(database, force=False, source=None):
             rows = fetch_lead_rows(source)
             admin = database.primary_admin()
             result = database.import_sheet_rows(rows, admin, check_phone=False)
-            students_added = sync_contracted_students(database, admin)
+            students_added = 0
         except Exception as error:
             set_setting(database, setting_key(source, "last_error"), str(error)[:500])
             raise AppError(502, f"Google Sheets’dan leadlarni yuklashda xato ({source['key']}): {type(error).__name__}") from error
