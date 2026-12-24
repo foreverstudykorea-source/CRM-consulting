@@ -463,7 +463,7 @@ function render(preserveScroll = false) {
   if (state.view === "dashboard") renderDashboard();
   if (state.view === "leads") renderLeads();
   if (state.view === "pipeline") renderPipeline();
-  if (state.view === "students") { renderStudents(preserveScroll); if (!window.StudentV2 && !state.studentsData && !state.studentsLoading) loadStudents(); }
+  if (state.view === "students") renderStudents(preserveScroll);
   if (state.view === "callbacks") renderCallbacks();
   if (state.view === "operators") renderOperators();
   if (state.view === "reports") renderReports();
