@@ -31,7 +31,7 @@ def purge_student_data(database, delete_blobs=None):
     with database.connect() as connection:
         for table in STUDENT_TABLES:
             connection.execute(f"DELETE FROM {table}")
-        connection.execute("DELETE FROM settings WHERE key IN ('student_uid_counter','student_application_uid_counter')")
+        connection.execute("DELETE FROM settings WHERE key IN ('student_uid_counter','student_application_uid_counter','student_data_purge_error')")
         connection.execute("INSERT INTO settings(key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", (PURGE_KEY, json.dumps(result)))
     return {"purged": True, **result}
 
@@ -39,9 +39,10 @@ def purge_student_data(database, delete_blobs=None):
 def purge_status(database):
     with database.connect() as connection:
         row = connection.execute("SELECT value FROM settings WHERE key = ?", (PURGE_KEY,)).fetchone()
+        error = connection.execute("SELECT value FROM settings WHERE key = 'student_data_purge_error'").fetchone()
         students = connection.execute("SELECT COUNT(*) FROM students").fetchone()[0]
         files = connection.execute("SELECT COUNT(*) FROM student_files").fetchone()[0]
-    result = {"purged": bool(row), "studentsRemaining": students, "filesRemaining": files}
+    result = {"purged": bool(row), "studentsRemaining": students, "filesRemaining": files, "purgeError": error["value"] if error else ""}
     if row:
         result.update(json.loads(row["value"]))
     return result

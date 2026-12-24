@@ -234,7 +234,11 @@ class Database:
         from .student_schema import apply_student_schema
         apply_student_schema(self)
         from .student_purge import purge_student_data
-        purge_student_data(self)
+        try:
+            purge_student_data(self)
+        except Exception as error:
+            with self.connect() as connection:
+                connection.execute("INSERT INTO settings(key,value) VALUES ('student_data_purge_error',?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", (type(error).__name__,))
 
     def _insert_user(self, connection, name, email, password, role, job_title, phone, color):
         statement = "INSERT INTO users(name,email,password_hash,role,job_title,phone,color,created_at) VALUES (?,?,?,?,?,?,?,?)"
