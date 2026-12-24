@@ -1371,3 +1371,10 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   .pipeline-section .pipeline-column { height: 590px; min-height: 590px; }
   .lead-detail-top .lead-detail-status { margin-left: 0; }
 }
+
+.detail-grid { gap: 8px; }
+.detail-item { padding: 8px 9px; }
+.detail-item small { font-size: 16px; }
+.detail-item strong { margin-top: 3px; font-size: 18px; line-height: 1.25; }
+.lead-detail-top .lead-detail-status { width: min(240px, 100%); max-width: 240px; height: 36px; flex-basis: 240px; font-size: 16px; }
+.lead-detail-status option { font-size: 16px; }
