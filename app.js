@@ -592,7 +592,11 @@ function openLeadDetail(id) {
   if (isSensitiveLead(lead) && !Auth.isAdmin() && !unlockedSensitiveLeads.has(lead.id)) { openAdminUnlockModal(lead); return; }
   const stageOptions = Object.entries(stageLabels).map(([key, label]) => `<option class="status-${key}" value="${key}" ${lead.stage === key ? "selected" : ""}>${label}</option>`).join("");
   const stageControl = `<select class="lead-status lead-detail-status status-${lead.stage}" data-lead-detail-status="${lead.id}" aria-label="${escapeHtml(lead.name)} statusini o‘zgartirish">${stageOptions}</select>`;
-  openModal(`${modalHeader("Lead ma’lumotlari", `#LD-${String(lead.id).padStart(4, "0")}`)}<div class="modal-body"><div class="lead-detail-top">${avatar(lead.name, lead.color, "avatar-lg")}<div><h3>${escapeHtml(lead.name)}</h3><p>${escapeHtml(lead.service)}</p></div>${stageControl}</div><div class="detail-grid"><div class="detail-item"><small>Telefon / Telegram</small><strong>${escapeHtml(lead.phone)}</strong></div><div class="detail-item"><small>Lead manbasi</small><strong>${lead.source}</strong></div><div class="detail-item"><small>Mas’ul operator</small><strong>${escapeHtml(lead.owner)}</strong></div><div class="detail-item"><small>Qayta aloqa</small><strong>${lead.callback ? `${formatShortDate(lead.callback.date)}, ${lead.callback.time}` : "Rejalashtirilmagan"}</strong></div><div class="detail-item"><small>Yaratilgan sana</small><strong>${lead.createdAt ? formatDate(lead.createdAt, true) : "—"}</strong></div><div class="detail-item"><small>Yangilangan sana</small><strong>${lead.updatedAt ? formatDate(lead.updatedAt, true) : "—"}</strong></div> </div><div class="detail-section"><h4>So‘nggi izoh</h4><div class="lead-note-preview">${escapeHtml(lead.note || "Izoh qo‘shilmagan")}</div></div><div class="detail-section"><h4>Faollik tarixi</h4>${(lead.history || []).map(item => `<div class="timeline-item"><strong>${escapeHtml(item.title)}</strong><p>${escapeHtml(item.text)}</p><small>${item.actor ? `${escapeHtml(item.actor)} · ` : ""}${formatDate(item.date, true)}</small></div>`).join("")}</div><div class="detail-section"><h4>Izoh qo‘shish</h4><textarea id="lead-note" placeholder="Suhbat natijasini yozing..." style="width:100%;min-height:75px;padding:10px;border:1px solid var(--control-border, #dce4ed);border-radius:7px;resize:vertical"></textarea><button class="btn btn-secondary btn-sm" style="margin-top:8px" data-add-note="${lead.id}">${icon("note")} Izohni saqlash</button></div><div class="modal-footer" style="margin-left:-21px;margin-right:-21px"><button class="btn btn-secondary btn-back" data-close-modal>${icon("chevron-left")} Orqaga</button>${Auth.can("leads:delete") ? `<button class="btn btn-danger" data-delete-lead="${lead.id}">${icon("trash")} O‘chirish</button>` : `<span class="permission-note">O‘chirish faqat administrator uchun</span>`}<span style="flex:1"></span><button class="btn btn-secondary" data-followup-lead="${lead.id}">${icon("clock")} Qayta aloqa</button><a class="btn btn-secondary" style="text-decoration:none" href="${leadContactUrl(lead.phone)}">${icon("phone")} ${telegramUsername(lead.phone) ? "Telegram" : "Qo‘ng‘iroq"}</a><button class="btn btn-primary" data-edit-lead="${lead.id}">${icon("edit")} Tahrirlash</button></div></div>`, true);
+  const ownerOptions = `<option value="0" ${!lead.ownerId || Number(lead.ownerId) === 0 ? "selected" : ""}>Taqsimlanmagan</option>` + operators.map(operator => `<option value="${operator.id}" ${Number(lead.ownerId) === Number(operator.id) ? "selected" : ""}>${escapeHtml(operator.name)}</option>`).join("");
+  const ownerControl = Auth.isAdmin()
+    ? `<select class="lead-detail-owner" data-lead-detail-owner="${lead.id}" aria-label="${escapeHtml(lead.name)} mas’ul operatorini o‘zgartirish">${ownerOptions}</select>`
+    : `<strong>${escapeHtml(lead.owner)}</strong>`;
+  openModal(`${modalHeader("Lead ma’lumotlari", `#LD-${String(lead.id).padStart(4, "0")}`)}<div class="modal-body"><div class="lead-detail-top">${avatar(lead.name, lead.color, "avatar-lg")}<div><h3>${escapeHtml(lead.name)}</h3><p>${escapeHtml(lead.service)}</p></div>${stageControl}</div><div class="detail-grid"><div class="detail-item"><small>Telefon / Telegram</small><strong>${escapeHtml(lead.phone)}</strong></div><div class="detail-item"><small>Lead manbasi</small><strong>${lead.source}</strong></div><div class="detail-item"><small>Mas’ul operator</small>${ownerControl}</div><div class="detail-item"><small>Qayta aloqa</small><strong>${lead.callback ? `${formatShortDate(lead.callback.date)}, ${lead.callback.time}` : "Rejalashtirilmagan"}</strong></div><div class="detail-item"><small>Yaratilgan sana</small><strong>${lead.createdAt ? formatDate(lead.createdAt, true) : "—"}</strong></div><div class="detail-item"><small>Yangilangan sana</small><strong>${lead.updatedAt ? formatDate(lead.updatedAt, true) : "—"}</strong></div> </div><div class="detail-section"><h4>So‘nggi izoh</h4><div class="lead-note-preview">${escapeHtml(lead.note || "Izoh qo‘shilmagan")}</div></div><div class="detail-section"><h4>Faollik tarixi</h4>${(lead.history || []).map(item => `<div class="timeline-item"><strong>${escapeHtml(item.title)}</strong><p>${escapeHtml(item.text)}</p><small>${item.actor ? `${escapeHtml(item.actor)} · ` : ""}${formatDate(item.date, true)}</small></div>`).join("")}</div><div class="detail-section"><h4>Izoh qo‘shish</h4><textarea id="lead-note" placeholder="Suhbat natijasini yozing..." style="width:100%;min-height:75px;padding:10px;border:1px solid var(--control-border, #dce4ed);border-radius:7px;resize:vertical"></textarea><button class="btn btn-secondary btn-sm" style="margin-top:8px" data-add-note="${lead.id}">${icon("note")} Izohni saqlash</button></div><div class="modal-footer"><button class="btn btn-secondary btn-back" data-close-modal>${icon("chevron-left")} Orqaga</button>${Auth.can("leads:delete") ? `<button class="btn btn-danger" data-delete-lead="${lead.id}">${icon("trash")} O‘chirish</button>` : `<span class="permission-note">O‘chirish faqat administrator uchun</span>`}<span style="flex:1"></span><button class="btn btn-secondary" data-followup-lead="${lead.id}">${icon("clock")} Qayta aloqa</button><a class="btn btn-secondary" style="text-decoration:none" href="${leadContactUrl(lead.phone)}">${icon("phone")} ${telegramUsername(lead.phone) ? "Telegram" : "Qo‘ng‘iroq"}</a><button class="btn btn-primary" data-edit-lead="${lead.id}">${icon("edit")} Tahrirlash</button></div></div>`, true);
 }
 function openLeadNoteModal(id) {
   const lead = findVisibleLead(id);
@@ -877,6 +881,32 @@ document.addEventListener("change", async event => {
     const lead = leads.find(item => item.id === Number(event.target.dataset.leadStatus));
     if (!lead || !Auth.canEditLead(lead)) { denyAccess(); render(); return; }
     await changeLeadStage(lead, event.target.value);
+    return;
+  }
+  if (event.target.matches("[data-lead-detail-owner]")) {
+    const select = event.target;
+    const lead = leads.find(item => item.id === Number(select.dataset.leadDetailOwner));
+    if (!lead || !Auth.canEditLead(lead)) { denyAccess(); return; }
+    const newOwnerId = Number(select.value);
+    const oldOwnerId = Number(lead.ownerId);
+    if (oldOwnerId === newOwnerId) return;
+    const owner = operators.find(operator => Number(operator.id) === newOwnerId);
+    const ownerName = owner?.name || "Taqsimlanmagan";
+    lead.ownerId = newOwnerId;
+    lead.owner = ownerName;
+    lead.history = lead.history || [];
+    lead.history.unshift({ title: "Mas’ul xodim o‘zgartirildi", text: `Lead ${ownerName}ga biriktirildi.`, actor: Auth.getUser().name, date: new Date().toISOString() });
+    try {
+      await saveData(lead, "owner");
+      showToast(`${lead.name}: ${ownerName}ga biriktirildi`);
+      render();
+    } catch (error) {
+      lead.ownerId = oldOwnerId;
+      const oldOwner = operators.find(operator => Number(operator.id) === oldOwnerId);
+      lead.owner = oldOwner?.name || "Taqsimlanmagan";
+      select.value = oldOwnerId || "0";
+      showToast(error.message || "Operator saqlanmadi", "error");
+    }
     return;
   }
   if (event.target.id === "lead-stage-filter") { state.leadStage = event.target.value; state.leadPage = 1; renderLeads(); }
