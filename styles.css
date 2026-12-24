@@ -1390,3 +1390,28 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .lead-detail-owner { width: 100%; height: 34px; padding: 0 8px; border: 1px solid #dce4ed; border-radius: 6px; background: white; color: #35475d; font-size: 16px; font-weight: 600; }
 .lead-detail-owner:focus { outline: none; border-color: #8bb3db; box-shadow: 0 0 0 3px rgba(40,121,208,.07); }
 .lead-detail-owner option { font-size: 16px; }
+
+/* Lead card owner dropdown and time */
+.lead-card-footer { display: flex; align-items: center; gap: 6px; }
+.lead-card-footer .lead-status { flex: 1; min-width: 0; }
+.lead-owner { flex: 1; min-width: 0; height: 39px; padding: 0 6px; border: 1px solid #dce4ed; border-radius: 6px; outline: none; font-size: 14px; font-weight: 600; color: #3f5068; background: #fff; cursor: pointer; }
+.lead-owner:focus { border-color: #7da5c7; box-shadow: 0 0 0 2px rgba(54,120,170,.09); }
+.lead-owner-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 600; color: #3f5068; text-align: right; }
+.lead-card > .lead-time { margin-top: 4px; text-align: left; }
+
+/* Timeline edit */
+.timeline-item-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.timeline-item-head strong { flex: 1; }
+.timeline-edit { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border: none; border-radius: 6px; color: #8593a5; background: transparent; cursor: pointer; }
+.timeline-edit:hover { color: #247dbb; background: #e8f2fa; }
+.timeline-edit .icon { width: 14px; height: 14px; }
+.timeline-item small { font-size: 13px; }
+
+/* Save & close button */
+.btn-success { color: white; background: #22a06b; box-shadow: 0 4px 10px rgba(34,160,107,.18); }
+.btn-success:hover { background: #1b8a5a; }
+
+@media (max-width: 600px) {
+  .lead-owner { height: 30px; font-size: 12px; }
+  .lead-owner-name { font-size: 12px; }
+}
