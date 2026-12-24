@@ -465,6 +465,19 @@ class Database:
             self._add_activity(connection, lead_id, user["id"], title, text)
             return self._get_lead(connection, user, lead_id)
 
+    def update_lead_history(self, user, lead_id, activity_id, title, text):
+        if user["role"] != "admin":
+            raise AppError(403, "Tarixni tahrirlash faqat administrator uchun")
+        title = required_text(title, "Tarix sarlavhasi", 200)
+        text = required_text(text, "Tarix tavsifi", 4000)
+        with self.connect() as connection:
+            self._get_lead(connection, user, lead_id)
+            activity = connection.execute("SELECT id FROM activities WHERE id = ? AND lead_id = ?", (activity_id, lead_id)).fetchone()
+            if not activity:
+                raise AppError(404, "Tarix elementi topilmadi")
+            connection.execute("UPDATE activities SET title = ?, text = ? WHERE id = ? AND lead_id = ?", (title, text, activity_id, lead_id))
+            return self._get_lead(connection, user, lead_id)
+
     def delete_lead(self, user, lead_id):
         if user["role"] != "admin":
             raise AppError(403, "Leadni o‘chirish faqat administrator uchun")
@@ -523,7 +536,7 @@ class Database:
             if not existing or not followup["done"] or (existing["done"] and followup["created_at"] >= existing["created_at"]):
                 followup_map[followup["lead_id"]] = followup
         for item in activities:
-            history_map.setdefault(item["lead_id"], []).append({"title": item["title"], "text": item["text"], "actor": item["actor_name"] or "Integratsiya", "date": item["created_at"]})
+            history_map.setdefault(item["lead_id"], []).append({"id": item["id"], "title": item["title"], "text": item["text"], "actor": item["actor_name"] or "Integratsiya", "date": item["created_at"]})
         result = []
         for row in rows:
             followup = followup_map.get(row["id"])

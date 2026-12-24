@@ -612,7 +612,7 @@ function openHistoryEditModal(leadId, index) {
   if (!lead || !Auth.isAdmin()) { denyAccess("Tarixni tahrirlash faqat administrator uchun"); return; }
   const item = lead.history?.[index];
   if (!item) return;
-  openModal(`${modalHeader("Tarix elementini tahrirlash", `${escapeHtml(lead.name)} · ${formatDate(item.date, true)}`)}<div class="modal-body"><form id="history-edit-form" data-lead-id="${lead.id}" data-index="${index}"><div class="form-grid"><div class="field full"><label>Sarlavha *</label><input name="title" value="${escapeHtml(item.title)}" required></div><div class="field full"><label>Tavsif *</label><textarea name="text" required placeholder="Tarix tavsifi...">${escapeHtml(item.text)}</textarea></div></div><div class="modal-footer"><button type="button" class="btn btn-secondary" data-close-modal>Bekor qilish</button><button type="submit" class="btn btn-primary">${icon("check-circle")} Saqlash</button></div></form></div>`);
+  openModal(`${modalHeader("Tarix elementini tahrirlash", `${escapeHtml(lead.name)} · ${formatDate(item.date, true)}`)}<div class="modal-body"><form id="history-edit-form" data-lead-id="${lead.id}" data-history-id="${item.id}"><div class="form-grid"><div class="field full"><label for="history-edit-title">Sarlavha *</label><input id="history-edit-title" name="title" value="${escapeHtml(item.title)}" maxlength="200" required></div><div class="field full"><label for="history-edit-text">Tavsif *</label><textarea id="history-edit-text" name="text" maxlength="4000" required placeholder="Tarix tavsifi...">${escapeHtml(item.text)}</textarea></div></div><div class="modal-footer"><button type="button" class="btn btn-secondary" data-lead-detail="${lead.id}">Bekor qilish</button><button type="submit" class="btn btn-primary">${icon("check-circle")} Saqlash</button></div></form></div>`);
 }
 async function changeLeadOwner(lead, newOwnerId) {
   if (!lead || !Auth.canEditLead(lead)) { denyAccess(); return false; }
@@ -939,7 +939,7 @@ document.addEventListener("change", async event => {
     const lead = leads.find(item => item.id === Number(select.dataset.leadDetailOwner));
     if (!lead || !Auth.canEditLead(lead)) { denyAccess(); return; }
     const success = await changeLeadOwner(lead, Number(select.value));
-    if (success) render();
+    if (success) openLeadDetail(lead.id);
     else select.value = lead.ownerId || "0";
     return;
   }
@@ -997,15 +997,18 @@ document.addEventListener("submit", async event => {
   }
   if (form.id === "history-edit-form") {
     const lead = findVisibleLead(form.dataset.leadId);
-    const index = Number(form.dataset.index);
     if (!lead || !Auth.isAdmin()) { denyAccess("Tarixni tahrirlash faqat administrator uchun"); return; }
-    const item = lead.history?.[index];
-    if (!item) return;
-    item.title = data.title.trim();
-    item.text = data.text.trim();
-    await saveData(lead, "history");
-    showToast("Tarix elementi yangilandi");
-    openLeadDetail(lead.id);
+    const submit = form.querySelector("button[type='submit']");
+    submit.disabled = true;
+    try {
+      await API.updateLeadHistory(lead.id, Number(form.dataset.historyId), { title: data.title.trim(), text: data.text.trim() });
+      await reloadData();
+      showToast("Tarix elementi saqlandi");
+      openLeadDetail(lead.id);
+    } catch (error) {
+      submit.disabled = false;
+      handleAsyncError(error);
+    }
     return;
   }
   if (form.id === "lead-form") {

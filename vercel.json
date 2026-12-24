@@ -3,12 +3,7 @@
   "cleanUrls": true,
   "trailingSlash": false,
   "rewrites": [
-    {
-      "source": "/api/:path*",
-      "has": [{ "type": "host", "value": "crm-consulting-phi.vercel.app" }],
-      "destination": "https://crm-consulting-new.vercel.app/api/:path*"
-    },
-    { "source": "/api/:path*", "destination": "/api" }
+    { "source": "/api/:path*", "destination": "https://crm-consulting-production-6b1e9855.up.railway.app/api/:path*" }
   ],
   "headers": [
     {
