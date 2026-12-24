@@ -59,7 +59,6 @@
     get leads() { return request("/api/leads"); },
     createLead: data => request("/api/leads", { method: "POST", body: data }),
     updateLead: (id, data) => request(`/api/leads/${id}`, { method: "PUT", body: data }),
-    updateLeadHistory: (leadId, activityId, data) => request(`/api/leads/${leadId}/history/${activityId}`, { method: "PATCH", body: data }),
     deleteLead: id => request(`/api/leads/${id}`, { method: "DELETE" }),
     createOperator: data => request("/api/operators", { method: "POST", body: data }),
     updateOperator: (id, data) => request(`/api/operators/${id}`, { method: "PATCH", body: data }),

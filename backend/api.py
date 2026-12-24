@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 
 from .assistant import answer as assistant_answer
 from .config import APP_ENV, BASE_DIR, SESSION_COOKIE_SECURE, SESSION_TTL_SECONDS, WEBHOOK_SECRET
-from .database import AppError, Database, required_text
+from .database import AppError, Database
 from .exports import report_csv as build_report_csv
 from .security import clear_session_cookie, constant_time_equal, session_cookie, verify_password
 from .student_purge import purge_status
@@ -343,17 +343,6 @@ async def update_lead(request: Request, lead_id: int):
     session = current_session(request)
     require_csrf(request, session)
     return json_response(200, database.update_lead(session["user"], lead_id, await read_json(request)))
-
-
-@app.patch("/api/leads/{lead_id}/history/{activity_id}")
-async def update_lead_history(request: Request, lead_id: int, activity_id: int):
-    session = current_session(request)
-    require_csrf(request, session)
-    require_admin(session)
-    data = await read_json(request)
-    title = required_text(data.get("title"), "Tarix sarlavhasi", 200)
-    text = required_text(data.get("text"), "Tarix tavsifi", 4000)
-    return json_response(200, database.update_lead_history(session["user"], lead_id, activity_id, title, text))
 
 
 @app.delete("/api/leads/{lead_id}")

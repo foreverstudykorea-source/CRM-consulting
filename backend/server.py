@@ -201,12 +201,6 @@ class CRMHandler(BaseHTTPRequestHandler):
                 self.require_csrf(session)
                 return self.send_json(201, self.database.create_lead(session["user"], self.read_json()))
             if path.startswith("/api/leads/"):
-                path_parts = path.split("/")
-                if self.command == "PATCH" and len(path_parts) == 6 and path_parts[4] == "history":
-                    self.require_csrf(session)
-                    self.require_admin(session)
-                    data = self.read_json()
-                    return self.send_json(200, self.database.update_lead_history(session["user"], int(path_parts[3]), int(path_parts[5]), data.get("title"), data.get("text")))
                 lead_id = int(path.rsplit("/", 1)[-1])
                 if self.command == "GET":
                     with self.database.connect() as connection:
