@@ -36,10 +36,11 @@ function intentVisual(intent) {
 }
 
 function intentFilteredLeads(items) { return state.intentFilter === "all" ? items : items.filter(lead => normalizeIntent(lead.intent) === state.intentFilter); }
-function intentTabs(items) {
+function intentTabs() {
+  const items = scopedLeads();
   return `<div class="intent-tabs">${intentOptions.map(option => {
     const count = items.filter(lead => normalizeIntent(lead.intent) === option.key).length;
-    return `<button class="intent-tab ${option.className} ${state.intentFilter === option.key ? "active" : ""}" data-intent-filter="${option.key}"><span class="intent-tab-visual">${intentVisual(option.key)}</span><span><strong>${option.label}</strong><small>${option.subtitle}</small></span><b>${count}</b></button>`;
+    return `<button class="intent-tab ${option.className} ${state.intentFilter === option.key ? "active" : ""}" data-intent-filter="${option.key}" aria-label="${option.label}: barcha sanalardagi ${count} ta lead"><span class="intent-tab-visual">${intentVisual(option.key)}</span><span><strong>${option.label}</strong><small>${option.subtitle}</small></span><b title="Barcha sanalar bo‘yicha">${count}</b></button>`;
   }).join("")}</div>`;
 }
 const avatarColors = ["avatar-blue", "avatar-green", "avatar-purple", "avatar-amber", "avatar-red", "avatar-cyan", "avatar-gray"];
@@ -238,7 +239,7 @@ function renderDashboard() {
   const contracts = intentItems.filter(lead => lead.stage === "shartnoma").length;
   const contracted = intentItems.filter(lead => lead.stage === "shartnoma-qildi").length;
   const callbacks = intentFilteredLeads(todayCallbacks());
-  mainContent.innerHTML = `${pageHead("Forever", "CRM", "", `${dateButton()}${newLeadButton()}`, intentTabs(items))}
+  mainContent.innerHTML = `${pageHead("Forever", "CRM", "", `${dateButton()}${newLeadButton()}`, intentTabs())}
     <div class="dashboard-summary"><div class="stats-grid">
       ${statCard("Jami leadlar", intentItems.length, "+12%", "O‘tgan davrga nisbatan", "users", "stat-blue", "all")}
       ${statCard("Bugungi leadlar", todayLeads.length, "+16%", `Kecha: ${intentFilteredLeads(scopedLeads()).filter(lead => localISO(new Date(lead.createdAt)) === localISO(daysFromNow(-1))).length}`, "calendar", "stat-sky", "today")}
@@ -270,12 +271,12 @@ function renderLeads() {
   const title = Auth.isAdmin() ? "Barcha" : "Mening";
   const accent = Auth.isAdmin() ? "leadlar" : "leadlarim";
   const subtitle = Auth.isAdmin() ? "Jamoaning barcha murojaatlarini boshqaring va kuzating" : "Faqat sizga biriktirilgan murojaatlar va ularning holati";
-  mainContent.innerHTML = `${pageHead(title, accent, subtitle, `<button class="btn btn-secondary" data-export="leads">${icon("download")} Excel / CSV</button>${newLeadButton()}`)}<div class="scope-banner"><span>${icon(Auth.isAdmin() ? "users" : "user")}</span><div><strong>${Auth.isAdmin() ? "Administrator ko‘rinishi" : "Xodim ko‘rinishi"}</strong><small>${Auth.isAdmin() ? `${scoped.length} ta lead barcha xodimlardan` : `${scoped.length} ta lead faqat sizga biriktirilgan`}</small></div></div>${intentTabs(scoped)}<div class="toolbar"><div class="toolbar-search">${icon("search")}<input id="lead-search" value="${escapeHtml(state.leadSearch)}" placeholder="Ism, telefon yoki xizmat bo‘yicha qidirish..."></div><select class="select" id="lead-stage-filter"><option value="all">Barcha statuslar</option>${Object.entries(stageLabels).map(([key, label]) => `<option value="${key}" ${state.leadStage === key ? "selected" : ""}>${label}</option>`).join("")}</select><select class="select" id="lead-source-filter"><option value="all">Barcha manbalar</option>${["Instagram", "Telegram", "Sayt", "Facebook"].map(source => `<option ${state.leadSource === source ? "selected" : ""}>${source}</option>`).join("")}</select><select class="select" id="lead-intent-filter"><option value="all">Barcha yo‘nalishlar</option>${intentOptions.map(option => `<option value="${option.key}" ${state.intentFilter === option.key ? "selected" : ""}>${option.label}</option>`).join("")}</select></div><div class="filter-tabs"><button class="filter-tab ${state.leadStage === "all" ? "active" : ""}" data-stage-filter="all">Barchasi (${scoped.length})</button>${stages.map(stage => `<button class="filter-tab ${state.leadStage === stage.key ? "active" : ""}" data-stage-filter="${stage.key}">${stage.label} (${scoped.filter(lead => lead.stage === stage.key).length})</button>`).join("")}</div>${leadsTable(items, state.leadPage)}`;
+  mainContent.innerHTML = `${pageHead(title, accent, subtitle, `<button class="btn btn-secondary" data-export="leads">${icon("download")} Excel / CSV</button>${newLeadButton()}`)}<div class="scope-banner"><span>${icon(Auth.isAdmin() ? "users" : "user")}</span><div><strong>${Auth.isAdmin() ? "Administrator ko‘rinishi" : "Xodim ko‘rinishi"}</strong><small>${Auth.isAdmin() ? `${scoped.length} ta lead barcha xodimlardan` : `${scoped.length} ta lead faqat sizga biriktirilgan`}</small></div></div>${intentTabs()}<div class="toolbar"><div class="toolbar-search">${icon("search")}<input id="lead-search" value="${escapeHtml(state.leadSearch)}" placeholder="Ism, telefon yoki xizmat bo‘yicha qidirish..."></div><select class="select" id="lead-stage-filter"><option value="all">Barcha statuslar</option>${Object.entries(stageLabels).map(([key, label]) => `<option value="${key}" ${state.leadStage === key ? "selected" : ""}>${label}</option>`).join("")}</select><select class="select" id="lead-source-filter"><option value="all">Barcha manbalar</option>${["Instagram", "Telegram", "Sayt", "Facebook"].map(source => `<option ${state.leadSource === source ? "selected" : ""}>${source}</option>`).join("")}</select><select class="select" id="lead-intent-filter"><option value="all">Barcha yo‘nalishlar</option>${intentOptions.map(option => `<option value="${option.key}" ${state.intentFilter === option.key ? "selected" : ""}>${option.label}</option>`).join("")}</select></div><div class="filter-tabs"><button class="filter-tab ${state.leadStage === "all" ? "active" : ""}" data-stage-filter="all">Barchasi (${scoped.length})</button>${stages.map(stage => `<button class="filter-tab ${state.leadStage === stage.key ? "active" : ""}" data-stage-filter="${stage.key}">${stage.label} (${scoped.filter(lead => lead.stage === stage.key).length})</button>`).join("")}</div>${leadsTable(items, state.leadPage)}`;
 }
 function renderPipeline() {
   const items = dateFilteredLeads();
   const intentItems = intentFilteredLeads(items);
-  mainContent.innerHTML = `${pageHead("Sotuv", "pipeline’i", "Leadlarni bosqichlar orasida sudrab o‘tkazing", `${dateButton()}${newLeadButton()}`)}${intentTabs(items)}<section class="pipeline-section full-pipeline" style="margin-top:0"><div class="pipeline-toolbar"><h2 class="pipeline-title">${icon("funnel")} ${intentInfo(state.intentFilter).label} <span>${intentItems.length} ta lead</span></h2>
+  mainContent.innerHTML = `${pageHead("Sotuv", "pipeline’i", "Leadlarni bosqichlar orasida sudrab o‘tkazing", `${dateButton()}${newLeadButton()}`)}${intentTabs()}<section class="pipeline-section full-pipeline" style="margin-top:0"><div class="pipeline-toolbar"><h2 class="pipeline-title">${icon("funnel")} ${intentInfo(state.intentFilter).label} <span>${intentItems.length} ta lead</span></h2>
 </div>${state.pipelineMode === "kanban" ? pipelineBoard(intentItems) : leadsTable(intentItems, 1, false)}</section>`;
 }
 function currentStudentSection() {
