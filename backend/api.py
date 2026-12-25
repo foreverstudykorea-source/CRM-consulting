@@ -64,6 +64,25 @@ def json_response(status, data, extra=None):
     return JSONResponse(status_code=status, content=data, headers={"Cache-Control": "no-store", **(extra or {})})
 
 
+def database_error_code(error):
+    detail = str(error).lower()
+    if "password authentication failed" in detail:
+        return "database-authentication-failed"
+    if "could not translate host name" in detail or "name or service not known" in detail:
+        return "database-host-not-found"
+    if "connection refused" in detail:
+        return "database-connection-refused"
+    if "timeout" in detail or "timed out" in detail:
+        return "database-connection-timeout"
+    if "ssl" in detail or "certificate" in detail:
+        return "database-ssl-error"
+    if "does not exist" in detail:
+        return "database-not-found"
+    if "read-only" in detail or "readonly" in detail:
+        return "database-read-only"
+    return "database-operational-error"
+
+
 @app.exception_handler(AppError)
 async def handle_app_error(request: Request, error):
     return json_response(error.status, {"error": error.message})
@@ -147,12 +166,12 @@ def reset_login_failures(ip):
 def health():
     backend = "postgres" if database.postgres else "sqlite"
     if startup_error:
-        return json_response(503, {"status": "error", "database": "initialization_failed", "backend": backend, "errorType": type(startup_error).__name__})
+        return json_response(503, {"status": "error", "database": "initialization_failed", "backend": backend, "errorType": type(startup_error).__name__, "errorCode": database_error_code(startup_error)})
     try:
         with database.connect() as connection:
             connection.execute("SELECT 1").fetchone()
     except Exception as error:
-        return json_response(503, {"status": "error", "database": "unavailable", "backend": backend, "errorType": type(error).__name__})
+        return json_response(503, {"status": "error", "database": "unavailable", "backend": backend, "errorType": type(error).__name__, "errorCode": database_error_code(error)})
     return json_response(200, {"status": "ok", "database": "connected", "environment": APP_ENV})
 
 
