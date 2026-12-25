@@ -568,12 +568,27 @@ class Database:
             return self._operator(connection.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone())
 
     def update_operator(self, operator_id, data):
-        name = required_text(data.get("name"), "Ism va familiya", 120)
         with self.connect() as connection:
             operator = connection.execute("SELECT * FROM users WHERE id = ? AND role = 'employee' AND active = 1", (operator_id,)).fetchone()
             if not operator:
                 raise AppError(404, "Xodim topilmadi")
-            connection.execute("UPDATE users SET name = ? WHERE id = ?", (name, operator_id))
+            name = required_text(data.get("name", operator["name"]), "Ism va familiya", 120)
+            email = required_text(data.get("email", operator["email"]), "Email yoki telefon", 180).lower()
+            digits = "".join(character for character in email if character.isdigit())
+            if len(digits) >= 9 and (email.startswith("+") or email[0].isdigit()):
+                email = f"+{digits}"
+            if connection.execute("SELECT 1 FROM users WHERE email = ? AND id != ?", (email, operator_id)).fetchone():
+                raise AppError(409, "Bu email bilan foydalanuvchi mavjud")
+            phone = str(data.get("phone", operator["phone"]))[:30]
+            password = data.get("password")
+            if password is not None:
+                password = required_text(password, "Vaqtinchalik parol", 200)
+                if len(password) < 10:
+                    raise AppError(422, "Parol kamida 10 belgidan iborat bo‘lishi kerak")
+                connection.execute("UPDATE users SET name = ?, email = ?, phone = ?, password_hash = ? WHERE id = ?", (name, email, phone, hash_password(password), operator_id))
+                connection.execute("DELETE FROM sessions WHERE user_id = ?", (operator_id,))
+            else:
+                connection.execute("UPDATE users SET name = ?, email = ?, phone = ? WHERE id = ?", (name, email, phone, operator_id))
             return self._operator(connection.execute("SELECT * FROM users WHERE id = ?", (operator_id,)).fetchone())
 
     def due_reminders(self, user):
