@@ -3,7 +3,7 @@ import re
 import sqlite3
 from datetime import datetime, timedelta, timezone
 
-from .config import ADMIN_CREDENTIALS_VERSION, ADMIN_EMAIL, ADMIN_PASSWORD, APP_TIMEZONE, DATABASE_PATH, DATABASE_URL, SESSION_TTL_SECONDS
+from .config import ADMIN_CREDENTIALS_VERSION, ADMIN_EMAIL, ADMIN_PASSWORD, APP_TIMEZONE, DATABASE_PATH, DATABASE_URL, RESET_USERNAME_PASSWORDS_VERSION, SESSION_TTL_SECONDS
 from .security import hash_password, new_token, token_hash, utc_timestamp, verify_password
 
 STAGES = {"yangi", "kotarmadi", "band", "qiziqdi", "oylab-koradi", "meeting", "qayta-aloqa", "shartnoma", "shartnoma-qildi", "kuzga", "kerak-emas", "sifatsiz"}
@@ -230,6 +230,15 @@ class Database:
                 else:
                     connection.execute("INSERT INTO users(name,email,password_hash,role,job_title,phone,color,created_at) VALUES (?,?,?,?,?,?,?,?)", ("Abu Abdurrohman", RECOVERY_ADMIN_EMAIL, RECOVERY_ADMIN_PASSWORD_HASH, "admin", "Asosiy administrator", RECOVERY_ADMIN_EMAIL, "avatar-navy", utc_now()))
                 connection.execute("INSERT INTO settings(key,value) VALUES ('recovery_admin_version',?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", (RECOVERY_ADMIN_VERSION,))
+            if RESET_USERNAME_PASSWORDS_VERSION:
+                reset_version = connection.execute("SELECT value FROM settings WHERE key = 'username_password_reset_version'").fetchone()
+                if not reset_version or reset_version["value"] != RESET_USERNAME_PASSWORDS_VERSION:
+                    accounts = connection.execute("SELECT id,email FROM users").fetchall()
+                    for account in accounts:
+                        connection.execute("UPDATE users SET password_hash = ? WHERE id = ?", (hash_password(account["email"]), account["id"]))
+                    connection.execute("DELETE FROM sessions")
+                    connection.execute("INSERT INTO settings(key,value) VALUES ('username_password_reset_version',?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", (RESET_USERNAME_PASSWORDS_VERSION,))
+                    print(f"Username password reset applied to {len(accounts)} accounts")
             connection.execute("DELETE FROM sessions WHERE expires_at < ?", (utc_timestamp(),))
         from .student_schema import apply_student_schema
         apply_student_schema(self)
