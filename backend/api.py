@@ -239,11 +239,12 @@ async def sheets_webhook(request: Request):
         raise AppError(401, "Webhook administrator login ma’lumotlari noto‘g‘ri")
     payload = await read_json(request)
     rows = payload if isinstance(payload, list) else payload.get("rows", [])
+    check_phone = payload.get("checkPhone", True) if isinstance(payload, dict) else True
     if not isinstance(rows, list) or not rows:
         raise AppError(422, "rows ro‘yxati bo‘sh bo‘lmasligi kerak")
     if len(rows) > 500:
         raise AppError(422, "Bir so‘rovda eng ko‘pi 500 qator yuborish mumkin")
-    return json_response(200, database.import_sheet_rows(rows, admin))
+    return json_response(200, database.import_sheet_rows(rows, admin, check_phone=check_phone))
 
 
 @app.get("/api/integrations/sheets/status")

@@ -295,11 +295,12 @@ class CRMHandler(BaseHTTPRequestHandler):
             raise AppError(401, "Webhook administrator login ma’lumotlari noto‘g‘ri")
         payload = self.read_json()
         rows = payload if isinstance(payload, list) else payload.get("rows", [])
+        check_phone = payload.get("checkPhone", True) if isinstance(payload, dict) else True
         if not isinstance(rows, list) or not rows:
             raise AppError(422, "rows ro‘yxati bo‘sh bo‘lmasligi kerak")
         if len(rows) > 500:
             raise AppError(422, "Bir so‘rovda eng ko‘pi 500 qator yuborish mumkin")
-        return self.send_json(200, self.database.import_sheet_rows(rows, admin))
+        return self.send_json(200, self.database.import_sheet_rows(rows, admin, check_phone=check_phone))
 
     def export_report_csv(self, user, period, anchor=None):
         content = ("\ufeff" + build_report_csv(self.database.report(user, period, anchor))).encode("utf-8")
