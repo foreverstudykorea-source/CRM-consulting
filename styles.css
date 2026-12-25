@@ -786,6 +786,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .login-submit { width: 100%; margin-top: 4px; }
 .login-panel .account-list { margin-top: 18px; }
 
+.login-error { margin: 0; padding: 10px 12px; border: 1px solid #f2c4ca; border-radius: 8px; color: #a8323f; background: #fff0f2; font-size: 17px; line-height: 1.45; }
+.login-error[hidden] { display: none; }
 .password-title { margin: 0 0 14px; font-size: 24px; }
 
 .report-card { container-type: inline-size; }

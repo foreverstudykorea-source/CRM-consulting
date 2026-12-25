@@ -536,7 +536,7 @@ function showLogin() {
   document.getElementById("ai-chat-panel").hidden = true;
   document.querySelectorAll("[data-ai-open]").forEach(button => { button.hidden = true; });
   modalRoot.innerHTML = "";
-  authRoot.innerHTML = `<div class="login-screen"><div class="login-shell"><section class="login-brand"><div class="login-brand-mark">FS</div><span class="login-company">FOREVER STUDY CONSULTING</span><h1>Jamoangiz bilan birga,<br>natija sari.</h1><p>Work and Travel va ta’lim konsaltingi uchun xavfsiz CRM ish maydoni.</p><div class="login-benefits"><span>${icon("check-circle")} Umumiy real ma’lumotlar bazasi</span><span>${icon("check-circle")} Har xodimning himoyalangan ish maydoni</span><span>${icon("check-circle")} Administrator uchun to‘liq nazorat</span></div><small class="login-privacy">Ma’lumotlar faqat server va himoyalangan sessiya orqali yuklanadi</small></section><section class="login-panel"><span class="login-eyebrow">CRM HISOBIGA KIRISH</span><h2>Hisobingizga kiring</h2><p>Email yoki telefon va parol orqali xavfsiz sessiya oching.</p><form id="login-form" class="login-form"><div class="field"><label>Email yoki telefon</label><input name="email" type="text" autocomplete="username" required placeholder="Email yoki +998..."></div><div class="field"><label>Parol</label><input name="password" type="password" autocomplete="current-password" required placeholder="Parolingiz"></div><button class="btn btn-primary login-submit" type="submit">Kirish ${icon("arrow-right")}</button></form></div></div></div>`;
+  authRoot.innerHTML = `<div class="login-screen"><div class="login-shell"><section class="login-brand"><div class="login-brand-mark">FS</div><span class="login-company">FOREVER STUDY CONSULTING</span><h1>Jamoangiz bilan birga,<br>natija sari.</h1><p>Work and Travel va ta’lim konsaltingi uchun xavfsiz CRM ish maydoni.</p><div class="login-benefits"><span>${icon("check-circle")} Umumiy real ma’lumotlar bazasi</span><span>${icon("check-circle")} Har xodimning himoyalangan ish maydoni</span><span>${icon("check-circle")} Administrator uchun to‘liq nazorat</span></div><small class="login-privacy">Ma’lumotlar faqat server va himoyalangan sessiya orqali yuklanadi</small></section><section class="login-panel"><span class="login-eyebrow">CRM HISOBIGA KIRISH</span><h2>Hisobingizga kiring</h2><p>Email yoki telefon va parol orqali xavfsiz sessiya oching.</p><form id="login-form" class="login-form"><div class="field"><label>Email yoki telefon</label><input name="email" type="text" autocomplete="username" required placeholder="Email yoki +998..."></div><div class="field"><label>Parol</label><input name="password" type="password" autocomplete="current-password" required placeholder="Parolingiz"></div><p id="login-error" class="login-error" role="alert" hidden></p><button class="btn btn-primary login-submit" type="submit">Kirish ${icon("arrow-right")}</button></form></div></div></div>`;
   document.body.style.overflow = "hidden";
 }
 async function finishLogin(result) {
@@ -548,9 +548,18 @@ async function finishLogin(result) {
 }
 async function performLogin(email, password) {
   setLoading(true);
+  const errorBox = document.getElementById("login-error");
+  if (errorBox) errorBox.hidden = true;
   try {
     const result = await API.login(email, password);
     await finishLogin(result);
+  } catch (error) {
+    if (errorBox) {
+      errorBox.textContent = error?.message || "Server bilan aloqa xatosi";
+      errorBox.hidden = false;
+    } else {
+      handleAsyncError(error);
+    }
   } finally {
     setLoading(false);
   }
