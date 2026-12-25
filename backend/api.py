@@ -4,6 +4,7 @@ import json
 import mimetypes
 import threading
 import time
+import traceback
 from contextlib import asynccontextmanager
 from pathlib import Path
 from urllib.parse import parse_qs
@@ -31,13 +32,20 @@ SECURITY_HEADERS = {
 }
 
 database = Database()
+startup_error = None
 login_attempts = {}
 rate_lock = threading.Lock()
 
 
 @asynccontextmanager
 async def lifespan(application):
-    database.initialize()
+    global startup_error
+    try:
+        database.initialize()
+        startup_error = None
+    except Exception as error:
+        startup_error = error
+        traceback.print_exc()
     yield
 
 
@@ -137,8 +145,14 @@ def reset_login_failures(ip):
 
 @app.get("/api/health")
 def health():
-    with database.connect() as connection:
-        connection.execute("SELECT 1").fetchone()
+    backend = "postgres" if database.postgres else "sqlite"
+    if startup_error:
+        return json_response(503, {"status": "error", "database": "initialization_failed", "backend": backend, "errorType": type(startup_error).__name__})
+    try:
+        with database.connect() as connection:
+            connection.execute("SELECT 1").fetchone()
+    except Exception as error:
+        return json_response(503, {"status": "error", "database": "unavailable", "backend": backend, "errorType": type(error).__name__})
     return json_response(200, {"status": "ok", "database": "connected", "environment": APP_ENV})
 
 
